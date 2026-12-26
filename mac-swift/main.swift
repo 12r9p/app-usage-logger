@@ -1,6 +1,7 @@
 import AppKit
 import ApplicationServices
 import Foundation
+import ServiceManagement
 
 // app-usage-logger (Swift版)
 // アプリバンドルとして動くため、アクセシビリティ/フルディスクアクセスの許可が
@@ -359,6 +360,140 @@ func flush() -> Int {
     return lines.count - remaining.count
 }
 
+
+// MARK: - メニューバー
+
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
+    var statusItem: NSStatusItem!
+    var segmenter: Segmenter!
+    var timer: Timer?
+    var lastFlush = Date()
+    let defaults = UserDefaults.standard
+
+    var paused: Bool {
+        get { defaults.bool(forKey: "paused") }
+        set { defaults.set(newValue, forKey: "paused") }
+    }
+    var recordURL: Bool {
+        get { defaults.object(forKey: "recordURL") as? Bool ?? true }
+        set { defaults.set(newValue, forKey: "recordURL") }
+    }
+    var recordTitle: Bool {
+        get { defaults.object(forKey: "recordTitle") as? Bool ?? true }
+        set { defaults.set(newValue, forKey: "recordTitle") }
+    }
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        let config = jsonFile(configDir.appendingPathComponent("config.json"))
+        segmenter = Segmenter(device: config["device_name"] as? String ?? "mac")
+        statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        updateIcon()
+        let menu = NSMenu()
+        menu.delegate = self
+        statusItem.menu = menu
+        timer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in
+            self?.tick()
+        }
+    }
+
+    func updateIcon() {
+        statusItem.button?.title = paused ? "◎" : "◉"
+    }
+
+    func tick() {
+        if paused { return }
+        var sample = takeSample()
+        if !recordURL { sample.url = ""; sample.domain = ""; sample.path = "" }
+        if !recordTitle { sample.title = "" }
+        if let closed = segmenter.sample(sample, now: Date()) {
+            appendQueue(closed)
+        }
+        let queued = queueCount()
+        if queued >= 50 || Date().timeIntervalSince(lastFlush) >= 300 {
+            flush()
+            lastFlush = Date()
+        }
+    }
+
+    func queueCount() -> Int {
+        (try? String(contentsOf: queueURL, encoding: .utf8))?
+            .split(separator: "\n").count ?? 0
+    }
+
+    func menuWillOpen(_ menu: NSMenu) {
+        menu.removeAllItems()
+        let status = NSMenuItem(title: paused ? "記録停止中" : "記録中", action: nil, keyEquivalent: "")
+        status.isEnabled = false
+        menu.addItem(status)
+        let queue = NSMenuItem(title: "未送信キュー: \(queueCount()) 件", action: nil, keyEquivalent: "")
+        queue.isEnabled = false
+        menu.addItem(queue)
+        menu.addItem(.separator())
+        menu.addItem(item(paused ? "記録を再開" : "記録を一時停止", #selector(togglePause)))
+        menu.addItem(item("今すぐ送信", #selector(flushNow)))
+        menu.addItem(.separator())
+        let autostart = item("ログイン時に自動起動", #selector(toggleAutostart))
+        autostart.state = SMAppService.mainApp.status == .enabled ? .on : .off
+        menu.addItem(autostart)
+        let urlItem = item("URLを記録", #selector(toggleURL))
+        urlItem.state = recordURL ? .on : .off
+        menu.addItem(urlItem)
+        let titleItem = item("ウィンドウタイトルを記録", #selector(toggleTitle))
+        titleItem.state = recordTitle ? .on : .off
+        menu.addItem(titleItem)
+        menu.addItem(.separator())
+        menu.addItem(item("ダッシュボードを開く", #selector(openDashboard)))
+        menu.addItem(item("権限を確認", #selector(checkPermissions)))
+        menu.addItem(.separator())
+        menu.addItem(item("終了", #selector(quit), key: "q"))
+    }
+
+    func item(_ title: String, _ action: Selector, key: String = "") -> NSMenuItem {
+        let menuItem = NSMenuItem(title: title, action: action, keyEquivalent: key)
+        menuItem.target = self
+        return menuItem
+    }
+
+    @objc func togglePause() {
+        if !paused, let closed = segmenter.close(end: Date()) {
+            appendQueue(closed)
+        }
+        paused.toggle()
+        updateIcon()
+    }
+
+    @objc func flushNow() { flush(); lastFlush = Date() }
+
+    @objc func toggleAutostart() {
+        do {
+            if SMAppService.mainApp.status == .enabled {
+                try SMAppService.mainApp.unregister()
+            } else {
+                try SMAppService.mainApp.register()
+            }
+        } catch {
+            NSLog("autostart toggle failed: \(error)")
+        }
+    }
+
+    @objc func toggleURL() { recordURL.toggle() }
+    @objc func toggleTitle() { recordTitle.toggle() }
+
+    @objc func openDashboard() {
+        NSWorkspace.shared.open(URL(string: "https://now-dashboard.sato-t-5970.workers.dev/usage")!)
+    }
+
+    @objc func checkPermissions() { setupPermissions() }
+
+    @objc func quit() {
+        if let closed = segmenter.close(end: Date()) {
+            appendQueue(closed)
+        }
+        flush()
+        NSApp.terminate(nil)
+    }
+}
+
 // MARK: - コマンド
 
 func setupPermissions() {
@@ -392,20 +527,9 @@ case "flush":
 case "setup-permissions":
     setupPermissions()
 default:
-    let config = jsonFile(configDir.appendingPathComponent("config.json"))
-    let segmenter = Segmenter(device: config["device_name"] as? String ?? "mac")
-    var lastFlush = Date()
-    while true {
-        let now = Date()
-        if let closed = segmenter.sample(takeSample(), now: now) {
-            appendQueue(closed)
-        }
-        let queued = (try? String(contentsOf: queueURL, encoding: .utf8))?
-            .split(separator: "\n").count ?? 0
-        if queued >= 50 || Date().timeIntervalSince(lastFlush) >= 300 {
-            flush()
-            lastFlush = Date()
-        }
-        Thread.sleep(forTimeInterval: 5)
-    }
+    let app = NSApplication.shared
+    let delegate = AppDelegate()
+    app.delegate = delegate
+    app.setActivationPolicy(.accessory)
+    app.run()
 }
