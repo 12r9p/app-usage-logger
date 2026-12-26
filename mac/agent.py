@@ -74,6 +74,19 @@ def path_class(domain, path):
     return parts[0]
 
 
+SENSITIVE_PARAMS = {'token', 'access_token', 'refresh_token', 'api_key', 'apikey', 'key', 'secret', 'password', 'code', 'auth', 'session'}
+
+
+def redact_url(raw):
+    try:
+        u = urllib.parse.urlparse(raw)
+        pairs = urllib.parse.parse_qsl(u.query, keep_blank_values=True)
+        query = urllib.parse.urlencode([(k, 'REDACTED' if k.lower() in SENSITIVE_PARAMS else v) for k, v in pairs])
+        return urllib.parse.urlunparse(u._replace(query=query))
+    except ValueError:
+        return raw
+
+
 def parse_url(raw):
     try:
         u = urllib.parse.urlparse(raw)
@@ -164,7 +177,7 @@ def url_info_for(app, title=''):
     if not domain:
         domain = domain_from_title(title)
         return domain, path, ''
-    return domain, path, raw.strip()
+    return domain, path, redact_url(raw.strip())
 
 
 def window_bounds():
