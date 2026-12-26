@@ -40,7 +40,7 @@ final class Store {
 
     static synchronized int queueCount(Context context) {
         File file = queueFile(context);
-        if (!file.exists()) return 0;
+        if (!file.exists()) { lastFlushResult = "キューなし"; return 0; }
         int count = 0;
         try (BufferedReader reader = new BufferedReader(
                 new InputStreamReader(new FileInputStream(file), StandardCharsets.UTF_8))) {
@@ -128,18 +128,27 @@ final class Store {
         }
     }
 
+    static String lastFlushResult = "";
+
     static synchronized int flush(Context context) {
+        int result = flushInner(context);
+        return result;
+    }
+
+    private static synchronized int flushInner(Context context) {
         File file = queueFile(context);
-        if (!file.exists()) return 0;
+        if (!file.exists()) { lastFlushResult = "キューなし"; return 0; }
         String calendarId = prefs(context).getString("calendar_id", "");
         String token = accessToken(context);
-        if (calendarId.isEmpty() || token == null) return 0;
+        if (calendarId.isEmpty()) { lastFlushResult = "calendar_id未設定"; return 0; }
+        if (token == null) { lastFlushResult = "トークン取得失敗（認証情報を確認）"; return 0; }
         List<String> lines = new ArrayList<>();
         try (BufferedReader reader = new BufferedReader(
                 new InputStreamReader(new FileInputStream(file), StandardCharsets.UTF_8))) {
             String line;
             while ((line = reader.readLine()) != null) if (!line.isEmpty()) lines.add(line);
         } catch (Exception e) {
+            lastFlushResult = "キュー読み取り失敗: " + e.getMessage();
             return 0;
         }
         List<String> remaining = new ArrayList<>();
@@ -151,14 +160,17 @@ final class Store {
                         "POST", line, "application/json", token);
                 if (!response.startsWith("200\n") && !response.startsWith("409\n")) {
                     remaining.add(line);
+                    lastFlushResult = "カレンダーAPIエラー: " + response.substring(0, Math.min(200, response.length()));
                 }
             }
         } catch (Exception e) {
+            lastFlushResult = "送信失敗: " + e.getMessage();
             return 0;
         }
         try (FileOutputStream out = new FileOutputStream(file, false)) {
             for (String line : remaining) out.write((line + "\n").getBytes(StandardCharsets.UTF_8));
         } catch (Exception ignored) {}
+        lastFlushResult = "送信 " + (lines.size() - remaining.size()) + " 件 / 残り " + remaining.size() + " 件";
         return lines.size() - remaining.size();
     }
 

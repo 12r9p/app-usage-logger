@@ -16,11 +16,11 @@ find "$PROJ/app/src/main/java" "$OUT/gen" -name '*.java' > "$OUT/sources.txt"
 python3 -c "import zipfile;z=zipfile.ZipFile('$OUT/unsigned.apk','a');z.write('$OUT/classes.dex','classes.dex');z.close()"
 "$BT/zipalign" -f 4 "$OUT/unsigned.apk" "$OUT/aligned.apk"
 if [ ! -f "$OUT/debug.keystore" ]; then
-  "${JAVA_HOME:+$JAVA_HOME/bin/}keytool" -genkeypair -keystore "$OUT/debug.keystore" -storepass android -keypass android \
+  "${JAVA_HOME:+$JAVA_HOME/bin/}keytool" -genkeypair -keystore "$KEYSTORE" -storepass android -keypass android \
     -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 \
     -dname "CN=Android Debug,O=Android,C=US" >/dev/null 2>&1
 fi
-"$BT/apksigner" sign --ks "$OUT/debug.keystore" --ks-pass pass:android --key-pass pass:android \
+"$BT/apksigner" sign --ks "$KEYSTORE" --ks-pass pass:android --key-pass pass:android \
   --out "$OUT/app-debug.apk" "$OUT/aligned.apk"
 "$BT/apksigner" verify "$OUT/app-debug.apk"
 echo "APK: $OUT/app-debug.apk"

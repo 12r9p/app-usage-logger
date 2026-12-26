@@ -61,7 +61,7 @@ public class MainActivity extends Activity {
         flush.setOnClickListener(v -> new Thread(() -> {
             int sent = Store.flush(this);
             runOnUiThread(() -> {
-                Toast.makeText(this, "送信済み: " + sent + " 件", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, Store.lastFlushResult, Toast.LENGTH_LONG).show();
                 refreshStatus();
             });
         }).start());
@@ -91,7 +91,22 @@ public class MainActivity extends Activity {
     }
 
     private void refreshStatus() {
+        android.content.SharedPreferences prefs = Store.prefs(this);
+        long lastMs = prefs.getLong("last_event_ms", 0);
+        String last = lastMs == 0 ? "なし（ユーザー補助が動いていない可能性）"
+                : prefs.getString("last_event_package", "") + " / "
+                + new java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.JAPAN)
+                        .format(new java.util.Date(lastMs));
         status.setText("未送信キュー: " + Store.queueCount(this) + " 件\n"
-                + "認証情報はMacの ~/.config/app-usage-logger/ の config.json と token.json から写してください。");
+                + "最終イベント: " + last + "\n"
+                + "認証情報: client_id=" + present(prefs, "client_id")
+                + " secret=" + present(prefs, "client_secret")
+                + " refresh=" + present(prefs, "refresh_token") + "\n"
+                + "直近の送信結果: " + Store.lastFlushResult);
+    }
+
+    private String present(android.content.SharedPreferences prefs, String key) {
+        String value = prefs.getString(key, "");
+        return value.isEmpty() ? "未設定" : "設定済み(" + value.length() + "文字)";
     }
 }

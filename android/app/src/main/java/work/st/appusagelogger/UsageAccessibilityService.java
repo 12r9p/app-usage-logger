@@ -68,6 +68,10 @@ public class UsageAccessibilityService extends AccessibilityService {
         if (pkg == null) return;
         String packageName = pkg.toString();
         if (packageName.equals(getPackageName())) return;
+        Store.prefs(this).edit()
+                .putString("last_event_package", packageName)
+                .putLong("last_event_ms", System.currentTimeMillis())
+                .apply();
         if (event.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
             String newTitle = event.getText().isEmpty() ? "" : event.getText().get(0).toString();
             update(packageName, newTitle);
