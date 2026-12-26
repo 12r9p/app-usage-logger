@@ -7,6 +7,7 @@ import hashlib
 import http.server
 import json
 import os
+import re
 from pathlib import Path
 import secrets
 import subprocess
@@ -49,7 +50,8 @@ def frontmost():
         elif 'bundle path' in low or 'bundlepath' in low:
             bundle_path = line.split('=', 1)[-1].strip().strip('"')
         elif low.strip().startswith('pid'):
-            pid = line.split('=', 1)[-1].strip().strip('"')
+            match = re.search(r'\d+', line.split('=', 1)[-1])
+            pid = match.group(0) if match else ''
         elif 'name' in low:
             name = line.split('=', 1)[-1].strip().strip('"')
     # lsappinfoのnameは実行ファイル名のことがあるため、表示名はSystem Eventsを優先する。
@@ -226,6 +228,9 @@ def focus_mode():
             return 'off'
         details = records[-1].get('assertionDetails') or {}
         mode_id = details.get('assertionModeIdentifier') or ''
+        if not mode_id:
+            match = re.search(r'com\.apple\.(?:focus|donotdisturb)[\w.-]*', json.dumps(records[-1]))
+            mode_id = match.group(0) if match else ''
         return FOCUS_NAMES.get(mode_id, mode_id or 'on')
     except (OSError, ValueError, KeyError, IndexError, TypeError):
         return ''
