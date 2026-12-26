@@ -61,7 +61,7 @@ public class MainActivity extends Activity {
         flush.setOnClickListener(v -> new Thread(() -> {
             int sent = Store.flush(this);
             runOnUiThread(() -> {
-                Toast.makeText(this, Store.lastFlushResult, Toast.LENGTH_LONG).show();
+                Toast.makeText(this, Store.lastFlushResult(this), Toast.LENGTH_LONG).show();
                 refreshStatus();
             });
         }).start());
@@ -102,7 +102,7 @@ public class MainActivity extends Activity {
                 + "認証情報: client_id=" + present(prefs, "client_id")
                 + " secret=" + present(prefs, "client_secret")
                 + " refresh=" + present(prefs, "refresh_token") + "\n"
-                + "直近の送信結果: " + Store.lastFlushResult);
+                + "直近の送信結果: " + Store.lastFlushResult(this));
     }
 
     private String present(android.content.SharedPreferences prefs, String key) {

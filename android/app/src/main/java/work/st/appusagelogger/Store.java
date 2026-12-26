@@ -2,6 +2,7 @@ package work.st.appusagelogger;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.util.Log;
 
 import org.json.JSONObject;
 
@@ -9,11 +10,15 @@ import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
+import java.net.SocketTimeoutException;
 import java.net.URL;
 import java.net.URLEncoder;
+import java.net.UnknownHostException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Instant;
@@ -22,6 +27,7 @@ import java.util.List;
 
 final class Store {
     static final String SOURCE = "app-usage-logger-android";
+    private static final String TAG = "AppUsageLogger";
     private Store() {}
 
     static SharedPreferences prefs(Context context) {
@@ -35,17 +41,21 @@ final class Store {
     static synchronized void append(Context context, JSONObject event) {
         try (FileOutputStream out = new FileOutputStream(queueFile(context), true)) {
             out.write((event.toString() + "\n").getBytes(StandardCharsets.UTF_8));
-        } catch (Exception ignored) {}
+        } catch (IOException e) {
+            Log.e(TAG, "キュー書き込み失敗", e);
+        }
     }
 
     static synchronized int queueCount(Context context) {
         File file = queueFile(context);
-        if (!file.exists()) { lastFlushResult = "キューなし"; return 0; }
+        if (!file.exists()) return 0;
         int count = 0;
         try (BufferedReader reader = new BufferedReader(
                 new InputStreamReader(new FileInputStream(file), StandardCharsets.UTF_8))) {
             while (reader.readLine() != null) count++;
-        } catch (Exception ignored) {}
+        } catch (IOException e) {
+            Log.e(TAG, "キュー読み取り失敗", e);
+        }
         return count;
     }
 
@@ -79,99 +89,209 @@ final class Store {
         return result.toString();
     }
 
-    private static String http(String url, String method, String body, String contentType,
-                               String bearer) throws Exception {
-        HttpURLConnection conn = (HttpURLConnection) new URL(url).openConnection();
-        conn.setRequestMethod(method);
-        conn.setConnectTimeout(15000);
-        conn.setReadTimeout(15000);
-        if (contentType != null) conn.setRequestProperty("Content-Type", contentType);
-        if (bearer != null) conn.setRequestProperty("Authorization", "Bearer " + bearer);
-        if (body != null) {
+    // --- HTTPとエラー分類 ---
+
+    private static final class HttpResult {
+        final int status;
+        final String body;
+        HttpResult(int status, String body) { this.status = status; this.body = body; }
+    }
+
+    private static final class FlushException extends Exception {
+        FlushException(String message) { super(message); }
+    }
+
+    private static HttpResult http(String url, String body, String contentType, String bearer)
+            throws FlushException {
+        HttpURLConnection conn = null;
+        try {
+            conn = (HttpURLConnection) new URL(url).openConnection();
+            conn.setRequestMethod("POST");
+            conn.setConnectTimeout(15000);
+            conn.setReadTimeout(15000);
+            conn.setRequestProperty("Content-Type", contentType);
+            if (bearer != null) conn.setRequestProperty("Authorization", "Bearer " + bearer);
             conn.setDoOutput(true);
             try (OutputStream out = conn.getOutputStream()) {
                 out.write(body.getBytes(StandardCharsets.UTF_8));
             }
+            int status = conn.getResponseCode();
+            InputStream stream = status >= 400 ? conn.getErrorStream() : conn.getInputStream();
+            StringBuilder sb = new StringBuilder();
+            if (stream != null) {
+                try (BufferedReader reader = new BufferedReader(
+                        new InputStreamReader(stream, StandardCharsets.UTF_8))) {
+                    String line;
+                    while ((line = reader.readLine()) != null) sb.append(line);
+                }
+            }
+            return new HttpResult(status, sb.toString());
+        } catch (UnknownHostException e) {
+            throw new FlushException("ネットワークに接続できません（DNS失敗）。接続を確認してください");
+        } catch (SocketTimeoutException e) {
+            throw new FlushException("通信がタイムアウトしました。次回自動で再送します");
+        } catch (IOException e) {
+            throw new FlushException("通信エラー: " + e.getMessage());
+        } finally {
+            if (conn != null) conn.disconnect();
         }
-        int status = conn.getResponseCode();
-        BufferedReader reader = new BufferedReader(new InputStreamReader(
-                status >= 400 ? conn.getErrorStream() : conn.getInputStream(),
-                StandardCharsets.UTF_8));
-        StringBuilder sb = new StringBuilder();
-        String line;
-        while ((line = reader.readLine()) != null) sb.append(line);
-        return status + "\n" + sb;
     }
 
-    private static String accessToken(Context context) {
+    private static String describeError(String prefix, HttpResult result) {
+        String detail = "";
+        try {
+            JSONObject json = new JSONObject(result.body);
+            if (json.has("error")) {
+                Object error = json.get("error");
+                if (error instanceof JSONObject) {
+                    JSONObject inner = (JSONObject) error;
+                    detail = inner.optString("status", "") + " " + inner.optString("message", "");
+                } else {
+                    detail = error.toString() + " " + json.optString("error_description", "");
+                }
+            }
+        } catch (Exception ignored) {
+            detail = result.body.substring(0, Math.min(160, result.body.length()));
+        }
+        return prefix + "（HTTP " + result.status + "）: " + detail.trim();
+    }
+
+    private static String accessToken(Context context) throws FlushException {
         SharedPreferences prefs = prefs(context);
+        String clientId = prefs.getString("client_id", "");
+        String clientSecret = prefs.getString("client_secret", "");
+        String refreshToken = prefs.getString("refresh_token", "");
+        if (clientId.isEmpty() || clientSecret.isEmpty() || refreshToken.isEmpty()) {
+            throw new FlushException("認証情報が未設定です。client_id、client_secret、refresh_tokenを入力して保存してください");
+        }
         long expires = prefs.getLong("expires_at", 0);
         String cached = prefs.getString("access_token", "");
         if (!cached.isEmpty() && expires > System.currentTimeMillis() / 1000 + 60) return cached;
+        String body;
         try {
-            String body = "client_id=" + URLEncoder.encode(prefs.getString("client_id", ""), "UTF-8")
-                    + "&client_secret=" + URLEncoder.encode(prefs.getString("client_secret", ""), "UTF-8")
-                    + "&refresh_token=" + URLEncoder.encode(prefs.getString("refresh_token", ""), "UTF-8")
+            body = "client_id=" + URLEncoder.encode(clientId, "UTF-8")
+                    + "&client_secret=" + URLEncoder.encode(clientSecret, "UTF-8")
+                    + "&refresh_token=" + URLEncoder.encode(refreshToken, "UTF-8")
                     + "&grant_type=refresh_token";
-            String response = http("https://oauth2.googleapis.com/token", "POST", body,
-                    "application/x-www-form-urlencoded", null);
-            if (!response.startsWith("200\n")) return null;
-            JSONObject json = new JSONObject(response.substring(4));
+        } catch (Exception e) {
+            throw new FlushException("認証情報のエンコードに失敗しました");
+        }
+        HttpResult result = http("https://oauth2.googleapis.com/token", body,
+                "application/x-www-form-urlencoded", null);
+        if (result.status != 200) {
+            String message = describeError("トークン取得失敗", result);
+            if (result.body.contains("invalid_grant")) {
+                message += "。refresh_tokenが無効か、値が途中で切れている可能性があります";
+            } else if (result.body.contains("invalid_client")) {
+                message += "。client_idかclient_secretが違います";
+            }
+            throw new FlushException(message);
+        }
+        try {
+            JSONObject json = new JSONObject(result.body);
             String token = json.getString("access_token");
             prefs.edit()
                     .putString("access_token", token)
-                    .putLong("expires_at", System.currentTimeMillis() / 1000 + json.optLong("expires_in", 3600))
+                    .putLong("expires_at",
+                            System.currentTimeMillis() / 1000 + json.optLong("expires_in", 3600))
                     .apply();
             return token;
         } catch (Exception e) {
-            return null;
+            throw new FlushException("トークン応答の解析に失敗しました");
         }
     }
 
-    static String lastFlushResult = "";
+    // --- 送信 ---
 
     static synchronized int flush(Context context) {
-        int result = flushInner(context);
-        return result;
+        String result;
+        int sent = 0;
+        try {
+            sent = flushInner(context);
+            result = sent == 0 && queueCount(context) == 0
+                    ? "送信対象なし（キューは空です）"
+                    : "送信 " + sent + " 件 / 残り " + queueCount(context) + " 件";
+        } catch (FlushException e) {
+            result = e.getMessage();
+            Log.w(TAG, result);
+        } catch (Exception e) {
+            result = "予期しないエラー: " + e.getMessage();
+            Log.e(TAG, result, e);
+        }
+        prefs(context).edit()
+                .putString("last_flush_result", result)
+                .putLong("last_flush_ms", System.currentTimeMillis())
+                .apply();
+        return sent;
     }
 
-    private static synchronized int flushInner(Context context) {
+    static String lastFlushResult(Context context) {
+        return prefs(context).getString("last_flush_result", "未送信");
+    }
+
+    private static int flushInner(Context context) throws FlushException {
         File file = queueFile(context);
-        if (!file.exists()) { lastFlushResult = "キューなし"; return 0; }
+        if (!file.exists() || queueCount(context) == 0) return 0;
         String calendarId = prefs(context).getString("calendar_id", "");
+        if (calendarId.isEmpty()) throw new FlushException("calendar_idが未設定です");
         String token = accessToken(context);
-        if (calendarId.isEmpty()) { lastFlushResult = "calendar_id未設定"; return 0; }
-        if (token == null) { lastFlushResult = "トークン取得失敗（認証情報を確認）"; return 0; }
+
         List<String> lines = new ArrayList<>();
         try (BufferedReader reader = new BufferedReader(
                 new InputStreamReader(new FileInputStream(file), StandardCharsets.UTF_8))) {
             String line;
             while ((line = reader.readLine()) != null) if (!line.isEmpty()) lines.add(line);
-        } catch (Exception e) {
-            lastFlushResult = "キュー読み取り失敗: " + e.getMessage();
-            return 0;
+        } catch (IOException e) {
+            throw new FlushException("キュー読み取り失敗: " + e.getMessage());
         }
-        List<String> remaining = new ArrayList<>();
+
+        String encoded;
         try {
-            String encoded = URLEncoder.encode(calendarId, "UTF-8");
-            for (String line : lines) {
-                String response = http(
-                        "https://www.googleapis.com/calendar/v3/calendars/" + encoded + "/events",
-                        "POST", line, "application/json", token);
-                if (!response.startsWith("200\n") && !response.startsWith("409\n")) {
-                    remaining.add(line);
-                    lastFlushResult = "カレンダーAPIエラー: " + response.substring(0, Math.min(200, response.length()));
-                }
-            }
+            encoded = URLEncoder.encode(calendarId, "UTF-8");
         } catch (Exception e) {
-            lastFlushResult = "送信失敗: " + e.getMessage();
-            return 0;
+            throw new FlushException("calendar_idのエンコードに失敗しました");
         }
+        String url = "https://www.googleapis.com/calendar/v3/calendars/" + encoded + "/events";
+        List<String> remaining = new ArrayList<>();
+        FlushException firstError = null;
+        int sent = 0;
+        for (int i = 0; i < lines.size(); i++) {
+            String line = lines.get(i);
+            try {
+                HttpResult result = http(url, line, "application/json", token);
+                if (result.status == 200 || result.status == 409) { sent++; continue; }
+                remaining.add(line);
+                if (firstError == null) {
+                    String message = describeError("カレンダー書き込み失敗", result);
+                    if (result.status == 401) {
+                        prefs(context).edit().remove("access_token").remove("expires_at").apply();
+                        message += "。次回トークンを取り直します";
+                    } else if (result.status == 403) {
+                        message += "。カレンダーへの書き込み権限を確認してください";
+                    } else if (result.status == 404) {
+                        message += "。calendar_idが違う可能性があります";
+                    }
+                    firstError = new FlushException(message);
+                }
+                if (result.status >= 500) {
+                    remaining.addAll(lines.subList(i + 1, lines.size()));
+                    break;
+                }
+            } catch (FlushException e) {
+                remaining.add(line);
+                remaining.addAll(lines.subList(i + 1, lines.size()));
+                if (firstError == null) firstError = e;
+                break;
+            }
+        }
+        List<String> keep = remaining;
         try (FileOutputStream out = new FileOutputStream(file, false)) {
-            for (String line : remaining) out.write((line + "\n").getBytes(StandardCharsets.UTF_8));
-        } catch (Exception ignored) {}
-        lastFlushResult = "送信 " + (lines.size() - remaining.size()) + " 件 / 残り " + remaining.size() + " 件";
-        return lines.size() - remaining.size();
+            for (String line : keep) out.write((line + "\n").getBytes(StandardCharsets.UTF_8));
+        } catch (IOException e) {
+            throw new FlushException("キュー更新失敗: " + e.getMessage());
+        }
+        if (firstError != null) throw firstError;
+        return sent;
     }
 
     static JSONObject segmentEvent(Context context, long startMs, long endMs, String app,
@@ -207,6 +327,7 @@ final class Store {
                     .put("end", new JSONObject().put("dateTime", end))
                     .put("extendedProperties", new JSONObject().put("private", priv));
         } catch (Exception e) {
+            Log.e(TAG, "イベント生成失敗", e);
             return null;
         }
     }
