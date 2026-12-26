@@ -12,7 +12,27 @@ launchctl kickstart -k "gui/$(id -u)/com.sato.app-usage-logger"
 python3 ~/.local/share/app-usage-logger/agent.py once
 ```
 
-## Macセットアップ
+## Macセットアップ（Swift版・推奨）
+
+Python版は権限の帰属が不安定なため、アプリバンドルとして動くSwift版を推奨する。設定とトークンはPython版と共通。
+
+```bash
+git clone https://github.com/12r9p/app-usage-logger.git
+cd app-usage-logger
+bash mac-swift/build-app.sh
+```
+
+ビルドにはXcode Command Line Tools（`swiftc`）が要る。初回はアクセシビリティの許可ダイアログが出る。フルディスクアクセスは、システム設定へ `~/Applications/AppUsageLogger.app` を追加する。
+
+更新は次で行う。
+
+```bash
+cd app-usage-logger
+git pull
+bash mac-swift/build-app.sh
+```
+
+## Macセットアップ（Python版）
 
 ### 1. OAuthクライアントを作る（初回のみ）
 
