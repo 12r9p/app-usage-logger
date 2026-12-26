@@ -86,13 +86,19 @@ public class MainActivity extends Activity {
 
         Button flush = new Button(this);
         flush.setText("今すぐ送信");
-        flush.setOnClickListener(v -> new Thread(() -> {
-            int sent = Store.flush(this);
-            runOnUiThread(() -> {
-                Toast.makeText(this, Store.lastFlushResult(this), Toast.LENGTH_LONG).show();
-                refreshStatus();
-            });
-        }).start());
+        flush.setOnClickListener(v -> {
+            flush.setEnabled(false);
+            flush.setText("送信中…");
+            new Thread(() -> {
+                Store.flush(this);
+                runOnUiThread(() -> {
+                    flush.setEnabled(true);
+                    flush.setText("今すぐ送信");
+                    Toast.makeText(this, Store.lastFlushResult(this), Toast.LENGTH_LONG).show();
+                    refreshStatus();
+                });
+            }).start();
+        });
         styleButton(flush, accent);
         layout.addView(flush);
 

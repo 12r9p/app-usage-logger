@@ -368,6 +368,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var segmenter: Segmenter!
     var timer: Timer?
     var lastFlush = Date()
+    var isFlushing = false
     let defaults = UserDefaults.standard
 
     var paused: Bool {
@@ -410,8 +411,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         let queued = queueCount()
         if queued >= 50 || Date().timeIntervalSince(lastFlush) >= 300 {
-            flush()
-            lastFlush = Date()
+            flushAsync()
         }
     }
 
@@ -422,7 +422,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func menuWillOpen(_ menu: NSMenu) {
         menu.removeAllItems()
-        let status = NSMenuItem(title: paused ? "記録停止中" : "記録中", action: nil, keyEquivalent: "")
+        let status = NSMenuItem(title: isFlushing ? "送信中…" : (paused ? "記録停止中" : "記録中"), action: nil, keyEquivalent: "")
         status.isEnabled = false
         menu.addItem(status)
         let queue = NSMenuItem(title: "未送信キュー: \(queueCount()) 件", action: nil, keyEquivalent: "")
@@ -462,7 +462,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         updateIcon()
     }
 
-    @objc func flushNow() { flush(); lastFlush = Date() }
+    @objc func flushNow() { flushAsync() }
+
+    func flushAsync() {
+        if isFlushing { return }
+        isFlushing = true
+        lastFlush = Date()
+        statusItem.button?.title = "◌"
+        DispatchQueue.global(qos: .utility).async { [weak self] in
+            flush()
+            DispatchQueue.main.async {
+                self?.isFlushing = false
+                self?.updateIcon()
+            }
+        }
+    }
 
     @objc func toggleAutostart() {
         do {
