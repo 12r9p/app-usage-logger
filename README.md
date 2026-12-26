@@ -100,3 +100,16 @@ Chrome・Arc・Brave・Edgeでも同じ拡張が使える。SafariはAppleScript
 https://now-dashboard.sato-t-5970.workers.dev/usage
 
 Googleで接続すると、25 Screen Timeを読み取ってアプリ別・カテゴリ別に集計する。
+
+
+## Androidセットアップ
+
+APKはGitHub Actionsでビルドし、リリース `android-latest` からダウンロードできる。
+
+https://github.com/12r9p/app-usage-logger/releases/tag/android-latest
+
+1. APKをインストールする
+2. アプリを開き、Macの `~/.config/app-usage-logger/config.json` と `token.json` から `client_id`、`client_secret`、`refresh_token` を写して保存する
+3. 「ユーザー補助設定を開く」から App Usage Logger を有効にする
+
+前面アプリ、ブラウザのドメイン・パス・URL、バッテリー、画面オフを記録し、同じカレンダーへ送る。
