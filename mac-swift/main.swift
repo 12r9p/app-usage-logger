@@ -279,6 +279,9 @@ final class Segmenter {
             ("source", source), ("segment_id", segmentId),
             ("pid", String(cur.sample.pid)), ("bundle_path", cur.sample.bundlePath),
             ("focus_mode", cur.sample.focus), ("power_source", cur.sample.power),
+            ("tz_offset_min", String(TimeZone.current.secondsFromGMT() / 60)),
+            ("screen_w", String(Int(NSScreen.main?.frame.width ?? 0))),
+            ("screen_h", String(Int(NSScreen.main?.frame.height ?? 0))),
             ("battery", cur.sample.battery),
         ]
         if cur.sample.bounds.count == 4 {
@@ -302,6 +305,14 @@ final class Segmenter {
 }
 
 func appendQueue(_ event: [String: Any]) {
+    // キュー上限（約2万件）。超えたら古い分を落として肥大化を防ぐ。
+    if let size = (try? FileManager.default.attributesOfItem(atPath: queueURL.path)[.size] as? Int) ?? nil,
+       size > 8_000_000,
+       let text = try? String(contentsOf: queueURL, encoding: .utf8) {
+        let lines = text.split(separator: "\n")
+        try? lines.suffix(10000).joined(separator: "\n").appending("\n")
+            .write(to: queueURL, atomically: true, encoding: .utf8)
+    }
     try? FileManager.default.createDirectory(at: dataDir, withIntermediateDirectories: true)
     guard let data = try? JSONSerialization.data(withJSONObject: event) else { return }
     if let handle = try? FileHandle(forWritingTo: queueURL) {
@@ -362,18 +373,29 @@ func flush() -> Int {
     guard let calendarId = config["calendar_id"] as? String,
           let token = accessToken(config: config),
           let text = try? String(contentsOf: queueURL, encoding: .utf8) else { return 0 }
-    let lines = text.split(separator: "\n").map(String.init).filter { !$0.isEmpty }
+    let allLines = text.split(separator: "\n").map(String.init).filter { !$0.isEmpty }
+    let lines = Array(allLines.prefix(100))
+    let deferred = Array(allLines.dropFirst(100))
     var remaining: [String] = []
     let encoded = calendarId.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? calendarId
     for line in lines {
         let url = URL(string: "https://www.googleapis.com/calendar/v3/calendars/\(encoded)/events")!
         let (status, _) = httpJSON(url, method: "POST", body: Data(line.utf8),
             headers: ["Authorization": "Bearer \(token)", "Content-Type": "application/json"])
-        if status != 200 && status != 409 { remaining.append(line) }
+        if status != 200 && status != 409 {
+            remaining.append(line)
+            if status == 403 || status == 429 || status >= 500 {
+                // 上限・障害時は残りを次回へ回し、待機を入れる
+                let index = lines.firstIndex(of: line) ?? lines.count - 1
+                remaining.append(contentsOf: lines.dropFirst(index + 1))
+                break
+            }
+        }
     }
-    try? remaining.joined(separator: "\n").appending(remaining.isEmpty ? "" : "\n")
+    let keep = remaining + deferred
+    try? keep.joined(separator: "\n").appending(keep.isEmpty ? "" : "\n")
         .write(to: queueURL, atomically: true, encoding: .utf8)
-    return lines.count - remaining.count
+    return lines.count - (remaining.count)
 }
 
 
@@ -398,6 +420,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var recordTitle: Bool {
         get { defaults.object(forKey: "recordTitle") as? Bool ?? true }
         set { defaults.set(newValue, forKey: "recordTitle") }
+    }
+    var excludePrivate: Bool {
+        get { defaults.object(forKey: "excludePrivate") as? Bool ?? true }
+        set { defaults.set(newValue, forKey: "excludePrivate") }
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -457,6 +483,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             if let closed = segmenter.close(end: Date()) { appendQueue(closed) }
         }
         var sample = takeSample()
+        if excludePrivate {
+            let markers = ["Private Browsing", "Incognito", "シークレット", "プライベート"]
+            if markers.contains(where: { sample.title.contains($0) }) {
+                if let closed = segmenter.close(end: Date(), lockState: "private") {
+                    appendQueue(closed)
+                }
+                return
+            }
+        }
         if !recordURL { sample.url = ""; sample.domain = ""; sample.path = "" }
         if !recordTitle { sample.title = "" }
         if let closed = segmenter.sample(sample, now: Date()) {
@@ -495,6 +530,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let titleItem = item("ウィンドウタイトルを記録", #selector(toggleTitle))
         titleItem.state = recordTitle ? .on : .off
         menu.addItem(titleItem)
+        let privateItem = item("プライベートブラウズを除外", #selector(togglePrivate))
+        privateItem.state = excludePrivate ? .on : .off
+        menu.addItem(privateItem)
         menu.addItem(.separator())
         menu.addItem(item("ダッシュボードを開く", #selector(openDashboard)))
         menu.addItem(item("権限を確認", #selector(checkPermissions)))
@@ -546,6 +584,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc func toggleURL() { recordURL.toggle() }
     @objc func toggleTitle() { recordTitle.toggle() }
+    @objc func togglePrivate() { excludePrivate.toggle() }
 
     @objc func openDashboard() {
         NSWorkspace.shared.open(URL(string: "https://now-dashboard.sato-t-5970.workers.dev/usage")!)

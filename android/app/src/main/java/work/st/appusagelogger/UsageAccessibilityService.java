@@ -61,6 +61,8 @@ public class UsageAccessibilityService extends AccessibilityService {
                     // 次のイベントで同じアプリの区間が再開する
                 }
             }
+            Store.prefs(this).edit()
+                    .putLong("heartbeat_ms", System.currentTimeMillis()).apply();
             Store.flush(this);
         }, 60, 300, TimeUnit.SECONDS);
     }
@@ -100,6 +102,12 @@ public class UsageAccessibilityService extends AccessibilityService {
     }
 
     private synchronized void update(String packageName, String newTitle) {
+        if (newTitle.contains("シークレット") || newTitle.contains("Incognito")
+                || newTitle.contains("プライベート")) {
+            closeSegment(System.currentTimeMillis(), "private");
+            currentKey = "";
+            return;
+        }
         String newDomain = "", newPath = "", newUrl = "";
         if (BROWSERS.contains(packageName)) {
             String found = findUrl();

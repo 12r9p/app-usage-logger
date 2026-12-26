@@ -39,6 +39,23 @@ final class Store {
     }
 
     static synchronized void append(Context context, JSONObject event) {
+        File file = queueFile(context);
+        if (file.length() > 8_000_000) {
+            // 上限超過時は古い分を落とす
+            try {
+                List<String> lines = new ArrayList<>();
+                try (BufferedReader reader = new BufferedReader(
+                        new InputStreamReader(new FileInputStream(file), StandardCharsets.UTF_8))) {
+                    String line;
+                    while ((line = reader.readLine()) != null) lines.add(line);
+                }
+                try (FileOutputStream out = new FileOutputStream(file, false)) {
+                    for (String line : lines.subList(Math.max(0, lines.size() - 10000), lines.size())) {
+                        out.write((line + "\n").getBytes(StandardCharsets.UTF_8));
+                    }
+                }
+            } catch (IOException ignored) {}
+        }
         try (FileOutputStream out = new FileOutputStream(queueFile(context), true)) {
             out.write((event.toString() + "\n").getBytes(StandardCharsets.UTF_8));
         } catch (IOException e) {
@@ -218,11 +235,32 @@ final class Store {
             result = "予期しないエラー: " + e.getMessage();
             Log.e(TAG, result, e);
         }
+        if (result.contains("トークン取得失敗") || result.contains("認証情報が未設定")) {
+            notifyAuthFailure(context, result);
+        }
         prefs(context).edit()
                 .putString("last_flush_result", result)
                 .putLong("last_flush_ms", System.currentTimeMillis())
                 .apply();
         return sent;
+    }
+
+    private static void notifyAuthFailure(Context context, String message) {
+        try {
+            android.app.NotificationManager manager =
+                    (android.app.NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+            if (android.os.Build.VERSION.SDK_INT >= 26) {
+                manager.createNotificationChannel(new android.app.NotificationChannel(
+                        "auth", "認証", android.app.NotificationManager.IMPORTANCE_DEFAULT));
+            }
+            android.app.Notification notification = new android.app.Notification.Builder(context, "auth")
+                    .setSmallIcon(android.R.drawable.stat_notify_error)
+                    .setContentTitle("App Usage Logger: 再ログインが必要です")
+                    .setContentText(message)
+                    .setAutoCancel(true)
+                    .build();
+            manager.notify(1, notification);
+        } catch (Exception ignored) {}
     }
 
     static String lastFlushResult(Context context) {
@@ -252,6 +290,11 @@ final class Store {
             throw new FlushException("calendar_idのエンコードに失敗しました");
         }
         String url = "https://www.googleapis.com/calendar/v3/calendars/" + encoded + "/events";
+        List<String> deferred = new ArrayList<>();
+        if (lines.size() > 100) {
+            deferred.addAll(lines.subList(100, lines.size()));
+            lines = new ArrayList<>(lines.subList(0, 100));
+        }
         List<String> remaining = new ArrayList<>();
         FlushException firstError = null;
         int sent = 0;
@@ -273,7 +316,7 @@ final class Store {
                     }
                     firstError = new FlushException(message);
                 }
-                if (result.status >= 500) {
+                if (result.status >= 500 || result.status == 403 || result.status == 429) {
                     remaining.addAll(lines.subList(i + 1, lines.size()));
                     break;
                 }
@@ -284,7 +327,8 @@ final class Store {
                 break;
             }
         }
-        List<String> keep = remaining;
+        List<String> keep = new ArrayList<>(remaining);
+        keep.addAll(deferred);
         try (FileOutputStream out = new FileOutputStream(file, false)) {
             for (String line : keep) out.write((line + "\n").getBytes(StandardCharsets.UTF_8));
         } catch (IOException e) {
@@ -341,6 +385,7 @@ final class Store {
                     {"idle_sec", "0"}, {"lock_state", lockState},
                     {"source", SOURCE}, {"segment_id", segmentId},
                     {"focus_mode", ""}, {"power_source", power}, {"battery", battery},
+                    {"tz_offset_min", String.valueOf(java.util.TimeZone.getDefault().getOffset(startMs) / 60000)},
             };
             StringBuilder description = new StringBuilder();
             for (String[] pair : details) {
