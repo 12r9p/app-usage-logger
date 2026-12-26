@@ -2,6 +2,24 @@
 
 前面アプリを全部記録し、Googleカレンダーの「25 Screen Time」へ1区間1予定で書き込む。集計はNow Dashboardの `/usage` で行う。スクリーンショットは撮らない。
 
+## 更新
+
+リポジトリはpublicなので、認証なしで取得できる。
+
+```bash
+git clone https://github.com/12r9p/app-usage-logger.git
+cd app-usage-logger
+bash mac/install.sh
+```
+
+2回目以降は次で更新する。設定とトークンは残る。
+
+```bash
+cd app-usage-logger
+git pull
+bash mac/install.sh
+```
+
 ## Macセットアップ
 
 ### 1. OAuthクライアントを作る（初回のみ）
