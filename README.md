@@ -46,7 +46,11 @@ python3 mac/agent.py auth   # ブラウザでGoogle認可（カレンダーの�
 bash mac/install.sh         # launchdへ登録して常駐開始
 ```
 
-ウィンドウタイトルが空になる場合は、システム設定→プライバシーとセキュリティ→アクセシビリティで、実行しているターミナル（またはPython）を許可する。許可しなくてもアプリ名とドメインの記録は続く。
+ウィンドウタイトル・位置・サイズにはアクセシビリティ権限、集中モードの読み取りにはフルディスクアクセスが要る。install.sh実行時に権限確認が走り、未許可なら要求ダイアログと設定画面を開く。手動で確認する場合は次を実行する。
+
+```bash
+python3 ~/.local/share/app-usage-logger/agent.py setup-permissions
+```
 
 YabなどChromium系ブラウザのドメインは、同梱のブラウザ拡張で取る。
 

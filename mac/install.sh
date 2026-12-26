@@ -20,3 +20,4 @@ EOF
 launchctl bootout "gui/$(id -u)" "$PLIST" >/dev/null 2>&1 || true
 launchctl bootstrap "gui/$(id -u)" "$PLIST"
 echo "Installed. Run: python3 $DEST/agent.py auth"
+python3 "$DEST/agent.py" setup-permissions || true

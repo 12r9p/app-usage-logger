@@ -447,11 +447,46 @@ def run_loop():
         if closed: append_queue(closed)
 
 
+def ax_trusted(prompt=False):
+    """アクセシビリティ権限の有無。prompt=Trueで要求ダイアログを出す。"""
+    try:
+        import ctypes
+        ax = ctypes.cdll.LoadLibrary('/System/Library/Frameworks/ApplicationServices.framework/ApplicationServices')
+        if not prompt:
+            return bool(ax.AXIsProcessTrusted())
+        cf = ctypes.cdll.LoadLibrary('/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation')
+        cf.CFStringCreateWithCString.restype = ctypes.c_void_p
+        key = cf.CFStringCreateWithCString(None, b'AXTrustedCheckOptionPrompt', 0x08000100)
+        cf.CFDictionaryCreate.restype = ctypes.c_void_p
+        true_value = ctypes.c_void_p.in_dll(cf, 'kCFBooleanTrue').value
+        opts = cf.CFDictionaryCreate(None, [key], [true_value], 1, None, None)
+        return bool(ax.AXIsProcessTrustedWithOptions(ctypes.c_void_p(opts)))
+    except Exception:
+        return False
+
+
+def setup_permissions():
+    print('アクセシビリティ権限:', '許可済み' if ax_trusted() else '未許可（要求ダイアログを出します）')
+    if not ax_trusted():
+        ax_trusted(prompt=True)
+        print('ダイアログで「システム設定を開く」を選び、python3のスイッチをオンにしてください。')
+    focus_file = Path.home() / 'Library/DoNotDisturb/DB/Assertions.json'
+    try:
+        focus_file.read_text()
+        print('集中モード状態ファイル: 読めます')
+    except OSError:
+        print('集中モード状態ファイル: 読めません。フルディスクアクセスへ /usr/bin/python3 を追加してください。')
+        subprocess.run(['open', 'x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles'], check=False)
+    title = window_title('')
+    print('ウィンドウタイトル取得:', 'OK' if title else '空（アクセシビリティ許可後に再確認）')
+
+
 def main():
-    p = argparse.ArgumentParser(); p.add_argument('command', choices=['auth', 'run', 'once', 'flush']); args = p.parse_args()
+    p = argparse.ArgumentParser(); p.add_argument('command', choices=['auth', 'run', 'once', 'flush', 'setup-permissions']); args = p.parse_args()
     if args.command == 'auth': oauth_auth(config())
     elif args.command == 'run': run_loop()
     elif args.command == 'once': sample_once()
+    elif args.command == 'setup-permissions': setup_permissions()
     else: print(f'送信済み: {flush()} 件')
 
 if __name__ == '__main__': main()
