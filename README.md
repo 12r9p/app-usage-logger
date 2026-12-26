@@ -1,0 +1,68 @@
+# app-usage-logger
+
+前面アプリを全部記録し、Googleカレンダーの「25 Screen Time」へ1区間1予定で書き込む。集計はNow Dashboardの `/usage` で行う。スクリーンショットは撮らない。
+
+## Macセットアップ
+
+### 1. OAuthクライアントを作る（初回のみ）
+
+1. Google Cloud Consoleで、Now DashboardのOAuthクライアントがあるプロジェクトを開く。
+2. 「APIとサービス」→「認証情報」→「認証情報を作成」→「OAuth クライアント ID」。
+3. アプリケーションの種類は「デスクトップ アプリ」、名前は `app-usage-logger-mac`。
+4. 表示されたクライアントIDとクライアントシークレットを控える。チャットには貼らない。
+
+### 2. 設定ファイルを作る
+
+```bash
+mkdir -p ~/.config/app-usage-logger
+cat > ~/.config/app-usage-logger/config.json <<'JSON'
+{
+  "client_id": "ここにクライアントID",
+  "client_secret": "ここにクライアントシークレット",
+  "calendar_id": "a6f09596919c74216ef51e777142b956d21d316f706c3e7d48356eacb13aeff9@group.calendar.google.com",
+  "device_name": "mac"
+}
+JSON
+chmod 600 ~/.config/app-usage-logger/config.json
+```
+
+### 3. 認証して常駐させる
+
+このフォルダで次を実行する。
+
+```bash
+python3 mac/agent.py once   # 前面アプリが取れるか確認
+python3 mac/agent.py auth   # ブラウザでGoogle認可（カレンダーの予定の編集）
+bash mac/install.sh         # launchdへ登録して常駐開始
+```
+
+ウィンドウタイトルが空になる場合は、システム設定→プライバシーとセキュリティ→アクセシビリティで、実行しているターミナル（またはPython）を許可する。許可しなくてもアプリ名とドメインの記録は続く。
+
+YabなどChromium系ブラウザのドメインは、同梱のブラウザ拡張で取る。
+
+1. Yabで `chrome://extensions` を開き、デベロッパーモードを有効にする。
+2. 「パッケージ化されていない拡張機能を読み込む」で、このフォルダの `browser-extension` を選ぶ。
+3. 拡張は前面タブのドメインだけを `127.0.0.1:8765` のエージェントへ送る。URL全体やページ内容は送らない。
+
+Chrome・Arc・Brave・Edgeでも同じ拡張が使える。SafariはAppleScriptで取得する。
+
+### 4. 確認と停止
+
+- ログ：`~/Library/Logs/app-usage-logger/`
+- 未送信キュー：`~/.local/share/app-usage-logger/queue.jsonl`（5分ごとに送信、オフライン時は残る）
+- 手動送信：`python3 ~/.local/share/app-usage-logger/agent.py flush`
+- 停止：`bash mac/uninstall.sh`（設定とトークンは残る）
+
+## 記録形式
+
+- summary：ドメイン（ブラウザ）またはアプリ名
+- description：device / app / app_id / domain / window_title / title_changes / idle_sec / source / segment_id のkey=value行
+- extendedProperties.private：device / app_id / domain / source / segment_id / idle_sec
+- 無操作120秒以上は別区間になる。ダッシュボード側で除外できる。
+- イベントIDは区間から決定的に作るため、再送しても重複しない。
+
+## ダッシュボード
+
+https://now-dashboard.sato-t-5970.workers.dev/usage
+
+Googleで接続すると、25 Screen Timeを読み取ってアプリ別・カテゴリ別に集計する。
