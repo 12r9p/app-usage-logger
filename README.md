@@ -4,20 +4,12 @@
 
 ## 更新
 
-リポジトリはpublicなので、認証なしで取得できる。
+リポジトリはpublicなので、cloneせずにファイルだけ取得できる。設定とトークンは残る。
 
 ```bash
-git clone https://github.com/12r9p/app-usage-logger.git
-cd app-usage-logger
-bash mac/install.sh
-```
-
-2回目以降は次で更新する。設定とトークンは残る。
-
-```bash
-cd app-usage-logger
-git pull
-bash mac/install.sh
+curl -fsSL https://raw.githubusercontent.com/12r9p/app-usage-logger/main/mac/agent.py -o ~/.local/share/app-usage-logger/agent.py
+launchctl kickstart -k "gui/$(id -u)/com.sato.app-usage-logger"
+python3 ~/.local/share/app-usage-logger/agent.py once
 ```
 
 ## Macセットアップ
