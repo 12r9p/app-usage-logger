@@ -22,7 +22,7 @@ cd app-usage-logger
 bash mac-swift/build-app.sh
 ```
 
-ビルドにはXcode Command Line Tools（`swiftc`）が要る。初回はアクセシビリティの許可ダイアログが出る。フルディスクアクセスは、システム設定へ `~/Applications/AppUsageLogger.app` を追加する。
+ビルドにはXcode Command Line Tools（`swiftc`）が要る。権限確認はターミナルから実行するとターミナル側の許可を見てしまうため、メニューバーの「権限を確認」から行う。フルディスクアクセスは、システム設定へ `~/Applications/AppUsageLogger.app` をドラッグ＆ドロップで追加する。
 
 更新は次で行う。
 
