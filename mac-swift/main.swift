@@ -176,7 +176,7 @@ func takeSample() -> Sample {
         domain: domain,
         path: path,
         url: url,
-        idle: CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .null),
+        idle: CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: CGEventType(rawValue: UInt32.max)!),
         focus: focusMode(),
         power: power,
         battery: battery
