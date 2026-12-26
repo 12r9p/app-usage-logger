@@ -294,6 +294,37 @@ final class Store {
         return sent;
     }
 
+    /** ループバックリダイレクトで受け取った認可コードをトークンへ交換して保存する。 */
+    static String exchangeCode(Context context, String code, String redirectUri) {
+        SharedPreferences prefs = prefs(context);
+        try {
+            String body = "client_id=" + URLEncoder.encode(prefs.getString("client_id", ""), "UTF-8")
+                    + "&client_secret=" + URLEncoder.encode(prefs.getString("client_secret", ""), "UTF-8")
+                    + "&code=" + URLEncoder.encode(code, "UTF-8")
+                    + "&grant_type=authorization_code"
+                    + "&redirect_uri=" + URLEncoder.encode(redirectUri, "UTF-8");
+            HttpResult result = http("https://oauth2.googleapis.com/token", body,
+                    "application/x-www-form-urlencoded", null);
+            if (result.status != 200) return describeError("ログイン失敗", result);
+            JSONObject json = new JSONObject(result.body);
+            SharedPreferences.Editor editor = prefs.edit()
+                    .putString("access_token", json.getString("access_token"))
+                    .putLong("expires_at",
+                            System.currentTimeMillis() / 1000 + json.optLong("expires_in", 3600));
+            if (json.has("refresh_token")) {
+                editor.putString("refresh_token", json.getString("refresh_token"));
+            }
+            editor.apply();
+            return json.has("refresh_token")
+                    ? "ログイン成功。refresh_tokenを保存しました"
+                    : "ログイン成功。ただしrefresh_tokenが返りませんでした";
+        } catch (FlushException e) {
+            return e.getMessage();
+        } catch (Exception e) {
+            return "ログイン失敗: " + e.getMessage();
+        }
+    }
+
     static JSONObject segmentEvent(Context context, long startMs, long endMs, String app,
                                    String appId, String domain, String path, String url,
                                    String title, int titleChanges, String battery,

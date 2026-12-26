@@ -71,6 +71,12 @@ public class MainActivity extends Activity {
         styleButton(save, accent);
         layout.addView(save);
 
+        Button login = new Button(this);
+        login.setText("Googleでログイン");
+        login.setOnClickListener(v -> googleLogin());
+        styleButton(login, accent);
+        layout.addView(login);
+
         Button accessibility = new Button(this);
         accessibility.setText("ユーザー補助設定を開く");
         accessibility.setOnClickListener(v ->
@@ -101,6 +107,53 @@ public class MainActivity extends Activity {
         scroll.addView(layout);
         setContentView(scroll);
         refreshStatus();
+    }
+
+    private void googleLogin() {
+        // 設定欄のclient_id/secretを先に保存してから使う
+        Store.prefs(this).edit()
+                .putString("client_id", clientId.getText().toString().trim())
+                .putString("client_secret", clientSecret.getText().toString().trim())
+                .apply();
+        String redirect = "http://127.0.0.1:8765/";
+        new Thread(() -> {
+            try (java.net.ServerSocket server = new java.net.ServerSocket(8765)) {
+                server.setSoTimeout(180000);
+                String authUrl = "https://accounts.google.com/o/oauth2/v2/auth"
+                        + "?client_id=" + java.net.URLEncoder.encode(
+                                Store.prefs(this).getString("client_id", ""), "UTF-8")
+                        + "&redirect_uri=" + java.net.URLEncoder.encode(redirect, "UTF-8")
+                        + "&response_type=code"
+                        + "&scope=" + java.net.URLEncoder.encode(
+                                "https://www.googleapis.com/auth/calendar.events", "UTF-8")
+                        + "&access_type=offline&prompt=consent";
+                runOnUiThread(() -> startActivity(
+                        new Intent(Intent.ACTION_VIEW, Uri.parse(authUrl))));
+                try (java.net.Socket socket = server.accept();
+                     java.io.BufferedReader reader = new java.io.BufferedReader(
+                             new java.io.InputStreamReader(socket.getInputStream()))) {
+                    String requestLine = reader.readLine();
+                    String code = null;
+                    if (requestLine != null) {
+                        Uri uri = Uri.parse("http://127.0.0.1" + requestLine.split(" ")[1]);
+                        code = uri.getQueryParameter("code");
+                    }
+                    String html = "<html><body>ログイン完了。アプリへ戻ってください。</body></html>";
+                    socket.getOutputStream().write(("HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\n\r\n" + html)
+                            .getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                    String message = code == null ? "認可コードを受け取れませんでした"
+                            : Store.exchangeCode(this, code, redirect);
+                    runOnUiThread(() -> {
+                        Toast.makeText(this, message, Toast.LENGTH_LONG).show();
+                        refreshToken.setText(Store.prefs(this).getString("refresh_token", ""));
+                        refreshStatus();
+                    });
+                }
+            } catch (Exception e) {
+                runOnUiThread(() -> Toast.makeText(this,
+                        "ログイン失敗: " + e.getMessage(), Toast.LENGTH_LONG).show());
+            }
+        }).start();
     }
 
     private void styleButton(Button button, int accent) {
