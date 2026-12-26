@@ -15,7 +15,8 @@ find "$PROJ/app/src/main/java" "$OUT/gen" -name '*.java' > "$OUT/sources.txt"
 (cd "$OUT/classes" && "$BT/d8" --lib "$SDK/platforms/android-34/android.jar" --output "$OUT" $(find . -name '*.class'))
 python3 -c "import zipfile;z=zipfile.ZipFile('$OUT/unsigned.apk','a');z.write('$OUT/classes.dex','classes.dex');z.close()"
 "$BT/zipalign" -f 4 "$OUT/unsigned.apk" "$OUT/aligned.apk"
-if [ ! -f "$OUT/debug.keystore" ]; then
+KEYSTORE="${KEYSTORE:-$OUT/debug.keystore}"
+if [ ! -f "$KEYSTORE" ]; then
   "${JAVA_HOME:+$JAVA_HOME/bin/}keytool" -genkeypair -keystore "$KEYSTORE" -storepass android -keypass android \
     -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 \
     -dname "CN=Android Debug,O=Android,C=US" >/dev/null 2>&1
