@@ -37,6 +37,7 @@ public class UsageAccessibilityService extends AccessibilityService {
     private long startMs = 0;
     private int titleChanges = 0;
     private long lastContentCheck = 0;
+    private long lastPrefsWrite = 0;
     private ScheduledExecutorService scheduler;
 
     private final BroadcastReceiver screenReceiver = new BroadcastReceiver() {
@@ -68,10 +69,14 @@ public class UsageAccessibilityService extends AccessibilityService {
         if (pkg == null) return;
         String packageName = pkg.toString();
         if (packageName.equals(getPackageName())) return;
-        Store.prefs(this).edit()
-                .putString("last_event_package", packageName)
-                .putLong("last_event_ms", System.currentTimeMillis())
-                .apply();
+        long nowMs = System.currentTimeMillis();
+        if (nowMs - lastPrefsWrite > 30000) {
+            lastPrefsWrite = nowMs;
+            Store.prefs(this).edit()
+                    .putString("last_event_package", packageName)
+                    .putLong("last_event_ms", nowMs)
+                    .apply();
+        }
         if (event.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
             String newTitle = event.getText().isEmpty() ? "" : event.getText().get(0).toString();
             update(packageName, newTitle);

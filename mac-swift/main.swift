@@ -2,6 +2,7 @@ import AppKit
 import ApplicationServices
 import Foundation
 import ServiceManagement
+import CryptoKit
 
 // app-usage-logger (Swift版)
 // アプリバンドルとして動くため、アクセシビリティ/フルディスクアクセスの許可が
@@ -160,13 +161,40 @@ func powerState() -> (String, String) {
     return (source, percent)
 }
 
+private var cachedPower: (at: Date, value: (String, String))?
+private var cachedFocus: (at: Date, value: String)?
+private var cachedURL: (at: Date, app: String, title: String, value: (String, String, String))?
+
 func takeSample() -> Sample {
     let front = NSWorkspace.shared.frontmostApplication
     let app = front?.localizedName ?? "Unknown"
     let pid = front?.processIdentifier ?? 0
     let (title, bounds) = pid > 0 ? frontWindow(pid) : ("", [])
-    let (domain, path, url) = browserInfo(app: app, title: title)
-    let (power, battery) = powerState()
+    let now = Date()
+    let domain: String, path: String, url: String
+    if let cached = cachedURL, cached.app == app, cached.title == title,
+       now.timeIntervalSince(cached.at) < 15 {
+        (domain, path, url) = cached.value
+    } else {
+        let value = browserInfo(app: app, title: title)
+        cachedURL = (now, app, title, value)
+        (domain, path, url) = value
+    }
+    let power: String, battery: String
+    if let cached = cachedPower, now.timeIntervalSince(cached.at) < 60 {
+        (power, battery) = cached.value
+    } else {
+        let value = powerState()
+        cachedPower = (now, value)
+        (power, battery) = value
+    }
+    let focus: String
+    if let cached = cachedFocus, now.timeIntervalSince(cached.at) < 15 {
+        focus = cached.value
+    } else {
+        focus = focusMode()
+        cachedFocus = (now, focus)
+    }
     return Sample(
         app: app,
         appId: front?.bundleIdentifier ?? "",
@@ -178,7 +206,7 @@ func takeSample() -> Sample {
         path: path,
         url: url,
         idle: CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: CGEventType(rawValue: UInt32.max)!),
-        focus: focusMode(),
+        focus: focus,
         power: power,
         battery: battery
     )
@@ -187,19 +215,7 @@ func takeSample() -> Sample {
 // MARK: - 区間とカレンダー書き込み
 
 func sha256Hex(_ text: String) -> String {
-    // CryptoKitを使わず、shasumで代用する（区間IDの安定性だけが目的）
-    let process = Process()
-    process.executableURL = URL(fileURLWithPath: "/usr/bin/shasum")
-    process.arguments = ["-a", "256"]
-    let input = Pipe(); let output = Pipe()
-    process.standardInput = input
-    process.standardOutput = output
-    do { try process.run() } catch { return text }
-    input.fileHandleForWriting.write(Data(text.utf8))
-    try? input.fileHandleForWriting.close()
-    process.waitUntilExit()
-    let result = String(data: output.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
-    return result.split(separator: " ").first.map(String.init) ?? text
+    SHA256.hash(data: Data(text.utf8)).map { String(format: "%02x", $0) }.joined()
 }
 
 func eventId(segmentId: String) -> String {
@@ -395,6 +411,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         timer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in
             self?.tick()
         }
+        timer?.tolerance = 2
     }
 
     func updateIcon() {
@@ -416,8 +433,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     func queueCount() -> Int {
-        (try? String(contentsOf: queueURL, encoding: .utf8))?
-            .split(separator: "\n").count ?? 0
+        // 送信判定用は概算でよい。ファイルサイズから推定し、全読みを避ける。
+        let size = (try? FileManager.default.attributesOfItem(atPath: queueURL.path)[.size] as? Int) ?? 0
+        return size / 400
     }
 
     func menuWillOpen(_ menu: NSMenu) {
