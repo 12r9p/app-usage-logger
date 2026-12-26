@@ -52,7 +52,17 @@ public class UsageAccessibilityService extends AccessibilityService {
     @Override protected void onServiceConnected() {
         registerReceiver(screenReceiver, new IntentFilter(Intent.ACTION_SCREEN_OFF));
         scheduler = Executors.newSingleThreadScheduledExecutor();
-        scheduler.scheduleWithFixedDelay(() -> Store.flush(this), 60, 300, TimeUnit.SECONDS);
+        scheduler.scheduleWithFixedDelay(() -> {
+            synchronized (this) {
+                if (startMs != 0 && System.currentTimeMillis() - startMs >= 300000) {
+                    String key = currentKey;
+                    closeSegment(System.currentTimeMillis(), "unlocked");
+                    currentKey = "";
+                    // 次のイベントで同じアプリの区間が再開する
+                }
+            }
+            Store.flush(this);
+        }, 60, 300, TimeUnit.SECONDS);
     }
 
     @Override public void onDestroy() {

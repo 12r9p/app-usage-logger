@@ -453,6 +453,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func tick() {
         if paused { return }
+        if let cur = segmenter.current, Date().timeIntervalSince(cur.start) >= 300 {
+            if let closed = segmenter.close(end: Date()) { appendQueue(closed) }
+        }
         var sample = takeSample()
         if !recordURL { sample.url = ""; sample.domain = ""; sample.path = "" }
         if !recordTitle { sample.title = "" }
