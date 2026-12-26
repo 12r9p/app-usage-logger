@@ -39,23 +39,6 @@ final class Store {
     }
 
     static synchronized void append(Context context, JSONObject event) {
-        File file = queueFile(context);
-        if (file.length() > 8_000_000) {
-            // 上限超過時は古い分を落とす
-            try {
-                List<String> lines = new ArrayList<>();
-                try (BufferedReader reader = new BufferedReader(
-                        new InputStreamReader(new FileInputStream(file), StandardCharsets.UTF_8))) {
-                    String line;
-                    while ((line = reader.readLine()) != null) lines.add(line);
-                }
-                try (FileOutputStream out = new FileOutputStream(file, false)) {
-                    for (String line : lines.subList(Math.max(0, lines.size() - 10000), lines.size())) {
-                        out.write((line + "\n").getBytes(StandardCharsets.UTF_8));
-                    }
-                }
-            } catch (IOException ignored) {}
-        }
         try (FileOutputStream out = new FileOutputStream(queueFile(context), true)) {
             out.write((event.toString() + "\n").getBytes(StandardCharsets.UTF_8));
         } catch (IOException e) {
@@ -290,11 +273,6 @@ final class Store {
             throw new FlushException("calendar_idのエンコードに失敗しました");
         }
         String url = "https://www.googleapis.com/calendar/v3/calendars/" + encoded + "/events";
-        List<String> deferred = new ArrayList<>();
-        if (lines.size() > 100) {
-            deferred.addAll(lines.subList(100, lines.size()));
-            lines = new ArrayList<>(lines.subList(0, 100));
-        }
         List<String> remaining = new ArrayList<>();
         FlushException firstError = null;
         int sent = 0;
@@ -327,8 +305,7 @@ final class Store {
                 break;
             }
         }
-        List<String> keep = new ArrayList<>(remaining);
-        keep.addAll(deferred);
+        List<String> keep = remaining;
         try (FileOutputStream out = new FileOutputStream(file, false)) {
             for (String line : keep) out.write((line + "\n").getBytes(StandardCharsets.UTF_8));
         } catch (IOException e) {

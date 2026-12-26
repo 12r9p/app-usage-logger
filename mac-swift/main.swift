@@ -305,14 +305,6 @@ final class Segmenter {
 }
 
 func appendQueue(_ event: [String: Any]) {
-    // キュー上限（約2万件）。超えたら古い分を落として肥大化を防ぐ。
-    if let size = (try? FileManager.default.attributesOfItem(atPath: queueURL.path)[.size] as? Int) ?? nil,
-       size > 8_000_000,
-       let text = try? String(contentsOf: queueURL, encoding: .utf8) {
-        let lines = text.split(separator: "\n")
-        try? lines.suffix(10000).joined(separator: "\n").appending("\n")
-            .write(to: queueURL, atomically: true, encoding: .utf8)
-    }
     try? FileManager.default.createDirectory(at: dataDir, withIntermediateDirectories: true)
     guard let data = try? JSONSerialization.data(withJSONObject: event) else { return }
     if let handle = try? FileHandle(forWritingTo: queueURL) {
@@ -373,9 +365,7 @@ func flush() -> Int {
     guard let calendarId = config["calendar_id"] as? String,
           let token = accessToken(config: config),
           let text = try? String(contentsOf: queueURL, encoding: .utf8) else { return 0 }
-    let allLines = text.split(separator: "\n").map(String.init).filter { !$0.isEmpty }
-    let lines = Array(allLines.prefix(100))
-    let deferred = Array(allLines.dropFirst(100))
+    let lines = text.split(separator: "\n").map(String.init).filter { !$0.isEmpty }
     var remaining: [String] = []
     let encoded = calendarId.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? calendarId
     for line in lines {
@@ -392,7 +382,7 @@ func flush() -> Int {
             }
         }
     }
-    let keep = remaining + deferred
+    let keep = remaining
     try? keep.joined(separator: "\n").appending(keep.isEmpty ? "" : "\n")
         .write(to: queueURL, atomically: true, encoding: .utf8)
     return lines.count - (remaining.count)
