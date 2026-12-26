@@ -12,6 +12,9 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
+import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
+import android.view.Gravity;
 
 public class MainActivity extends Activity {
     private EditText clientId, clientSecret, refreshToken, calendarId, deviceName;
@@ -20,12 +23,29 @@ public class MainActivity extends Activity {
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         SharedPreferences prefs = Store.prefs(this);
+        // Material You (Android 12) のダイナミックカラーを使う
+        int accent = getColor(android.R.color.system_accent1_600);
+        int surface = getColor(android.R.color.system_neutral1_50);
+        int onSurface = getColor(android.R.color.system_neutral1_900);
         LinearLayout layout = new LinearLayout(this);
         layout.setOrientation(LinearLayout.VERTICAL);
-        int pad = (int) (16 * getResources().getDisplayMetrics().density);
+        layout.setBackgroundColor(surface);
+        int pad = (int) (20 * getResources().getDisplayMetrics().density);
         layout.setPadding(pad, pad, pad, pad);
+        TextView title = new TextView(this);
+        title.setText("App Usage Logger");
+        title.setTextSize(26);
+        title.setTextColor(onSurface);
+        title.setGravity(Gravity.START);
+        layout.addView(title);
 
         status = new TextView(this);
+        status.setTextColor(onSurface);
+        status.setPadding(pad, pad, pad, pad);
+        GradientDrawable card = new GradientDrawable();
+        card.setCornerRadius(24 * getResources().getDisplayMetrics().density);
+        card.setColor(getColor(android.R.color.system_accent1_50));
+        status.setBackground(card);
         layout.addView(status);
         clientId = field(layout, "client_id", prefs.getString("client_id", ""));
         clientSecret = field(layout, "client_secret", prefs.getString("client_secret", ""));
@@ -48,12 +68,14 @@ public class MainActivity extends Activity {
             Toast.makeText(this, "保存しました", Toast.LENGTH_SHORT).show();
             refreshStatus();
         });
+        styleButton(save, accent);
         layout.addView(save);
 
         Button accessibility = new Button(this);
         accessibility.setText("ユーザー補助設定を開く");
         accessibility.setOnClickListener(v ->
                 startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
+        styleButton(accessibility, accent);
         layout.addView(accessibility);
 
         Button flush = new Button(this);
@@ -65,18 +87,34 @@ public class MainActivity extends Activity {
                 refreshStatus();
             });
         }).start());
+        styleButton(flush, accent);
         layout.addView(flush);
 
         Button dashboard = new Button(this);
         dashboard.setText("ダッシュボードを開く");
         dashboard.setOnClickListener(v -> startActivity(new Intent(Intent.ACTION_VIEW,
                 Uri.parse("https://now-dashboard.sato-t-5970.workers.dev/usage"))));
+        styleButton(dashboard, accent);
         layout.addView(dashboard);
 
         ScrollView scroll = new ScrollView(this);
         scroll.addView(layout);
         setContentView(scroll);
         refreshStatus();
+    }
+
+    private void styleButton(Button button, int accent) {
+        GradientDrawable bg = new GradientDrawable();
+        bg.setCornerRadius(28 * getResources().getDisplayMetrics().density);
+        bg.setColor(accent);
+        button.setBackground(bg);
+        button.setTextColor(Color.WHITE);
+        button.setAllCaps(false);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                (int) (56 * getResources().getDisplayMetrics().density));
+        params.topMargin = (int) (12 * getResources().getDisplayMetrics().density);
+        button.setLayoutParams(params);
     }
 
     private EditText field(LinearLayout layout, String label, String value) {
