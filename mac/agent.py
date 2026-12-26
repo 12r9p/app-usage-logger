@@ -203,6 +203,44 @@ def power_state():
     return source, percent
 
 
+FOCUS_NAMES = {
+    'com.apple.focus.work': '仕事',
+    'com.apple.focus.personal-time': 'パーソナル',
+    'com.apple.focus.sleep-mode': '睡眠',
+    'com.apple.donotdisturb.mode.default': 'おやすみモード',
+    'com.apple.focus.driving': '運転',
+    'com.apple.focus.fitness': 'フィットネス',
+    'com.apple.focus.gaming': 'ゲーム',
+    'com.apple.focus.mindfulness': 'マインドフルネス',
+    'com.apple.focus.reading': '読書',
+}
+
+
+def focus_mode():
+    """集中モードの状態をDoNotDisturbのAssertionsから読む。取れなければ空。"""
+    path = Path.home() / 'Library/DoNotDisturb/DB/Assertions.json'
+    try:
+        data = json.loads(path.read_text())
+        records = data['data'][0].get('storeAssertionRecords') or []
+        if not records:
+            return 'off'
+        details = records[-1].get('assertionDetails') or {}
+        mode_id = details.get('assertionModeIdentifier') or ''
+        return FOCUS_NAMES.get(mode_id, mode_id or 'on')
+    except (OSError, ValueError, KeyError, IndexError, TypeError):
+        return ''
+
+
+def parse_bounds(raw):
+    try:
+        nums = [int(float(x.strip())) for x in raw.split(',')]
+        if len(nums) == 4:
+            return nums
+    except (ValueError, AttributeError):
+        pass
+    return []
+
+
 def idle_seconds():
     raw = run_command(['/usr/sbin/ioreg', '-c', 'IOHIDSystem'])
     for line in raw.splitlines():
@@ -275,6 +313,8 @@ class Segmenter:
                 'start': {'dateTime': start.isoformat()}, 'end': {'dateTime': end.isoformat()},
                 'extendedProperties': {'private': {'device': self.device, 'app_id': cur['app_id'],
                     'domain': cur['domain'], 'path': cur['path'], 'source': SOURCE, 'segment_id': seg_id,
+                    'focus_mode': str(cur['extra'].get('focus_mode', '')),
+                    'battery': str(cur['extra'].get('battery', '')),
                     'idle_sec': str(cur['idle_sec'])}}}
 
 
@@ -363,8 +403,8 @@ def sample_once():
     domain, path, url = url_info_for(app, title)
     source, percent = power_state()
     print(json.dumps({'app': app, 'app_id': app_id, 'pid': pid, 'bundle_path': bundle_path,
-        'window_title': title, 'window_bounds': window_bounds(), 'domain': domain, 'path': path,
-        'url': url, 'power_source': source, 'battery': percent,
+        'window_title': title, 'window_bounds': parse_bounds(window_bounds()), 'domain': domain, 'path': path,
+        'url': url, 'power_source': source, 'battery': percent, 'focus_mode': focus_mode(),
         'idle_sec': idle_seconds()}, ensure_ascii=False, indent=2))
 
 
@@ -381,8 +421,12 @@ def run_loop():
             title = window_title(app)
             domain, path, url = url_info_for(app, title)
             source, percent = power_state()
-            extra = {'pid': pid, 'bundle_path': bundle_path, 'window_bounds': window_bounds(),
+            bounds = parse_bounds(window_bounds())
+            extra = {'pid': pid, 'bundle_path': bundle_path, 'focus_mode': focus_mode(),
                      'power_source': source, 'battery': percent}
+            if bounds:
+                extra.update({'window_x': bounds[0], 'window_y': bounds[1],
+                              'window_w': bounds[2], 'window_h': bounds[3]})
             closed = seg.sample(now, app, app_id, domain, title, idle_seconds(), path=path, url=url, extra=extra)
             if closed: append_queue(closed)
             count = sum(1 for line in QUEUE.read_text().splitlines() if line.strip()) if QUEUE.exists() else 0
