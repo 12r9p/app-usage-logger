@@ -3,3 +3,6 @@ __pycache__/
 config.json
 token.json
 queue.jsonl
+android/gradle.properties
+android/local.properties
+android/app/build/
