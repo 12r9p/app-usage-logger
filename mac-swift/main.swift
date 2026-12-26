@@ -264,7 +264,7 @@ final class Segmenter {
         return closed
     }
 
-    func close(end: Date) -> [String: Any]? {
+    func close(end: Date, lockState: String = "unknown") -> [String: Any]? {
         guard let cur = current else { return nil }
         current = nil
         guard end.timeIntervalSince(cur.start) >= 1 else { return nil }
@@ -275,7 +275,7 @@ final class Segmenter {
             ("device", device), ("app", cur.sample.app), ("app_id", cur.sample.appId),
             ("domain", cur.sample.domain), ("path", cur.sample.path), ("url", cur.sample.url),
             ("window_title", cur.sample.title), ("title_changes", String(cur.titleChanges)),
-            ("idle_sec", String(cur.maxIdle)), ("lock_state", "unknown"),
+            ("idle_sec", String(cur.maxIdle)), ("lock_state", lockState),
             ("source", source), ("segment_id", segmentId),
             ("pid", String(cur.sample.pid)), ("bundle_path", cur.sample.bundlePath),
             ("focus_mode", cur.sample.focus), ("power_source", cur.sample.power),
@@ -412,6 +412,39 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             self?.tick()
         }
         timer?.tolerance = 2
+        let center = NSWorkspace.shared.notificationCenter
+        center.addObserver(self, selector: #selector(willSleep),
+                           name: NSWorkspace.willSleepNotification, object: nil)
+        center.addObserver(self, selector: #selector(didWake),
+                           name: NSWorkspace.didWakeNotification, object: nil)
+        DistributedNotificationCenter.default().addObserver(
+            self, selector: #selector(screenLocked),
+            name: Notification.Name("com.apple.screenIsLocked"), object: nil)
+        DistributedNotificationCenter.default().addObserver(
+            self, selector: #selector(screenUnlocked),
+            name: Notification.Name("com.apple.screenIsUnlocked"), object: nil)
+    }
+
+    @objc func willSleep() {
+        if let closed = segmenter.close(end: Date(), lockState: "sleep") {
+            appendQueue(closed)
+        }
+        flushAsync()
+    }
+
+    @objc func didWake() {
+        // 復帰直後のサンプルで新しい区間を開始する
+        tick()
+    }
+
+    @objc func screenLocked() {
+        if let closed = segmenter.close(end: Date(), lockState: "locked") {
+            appendQueue(closed)
+        }
+    }
+
+    @objc func screenUnlocked() {
+        tick()
     }
 
     func updateIcon() {
