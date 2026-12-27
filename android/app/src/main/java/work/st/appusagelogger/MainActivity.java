@@ -223,7 +223,7 @@ public class MainActivity extends Activity {
         nav.setOrientation(LinearLayout.HORIZONTAL);
         nav.setBackgroundColor(color(android.R.color.system_neutral1_100));
         nav.setPadding(dp(12), dp(10), dp(12), dp(14));
-        String[] labels = {"今日", "タイムライン", "カレンダー", "設定"};
+        String[] labels = {"◷\n今日", "≣\nタイムライン", "▦\nカレンダー", "⚙\n設定"};
         navLabels = new TextView[4];
         for (int i = 0; i < 4; i++) {
             TextView label = new TextView(this);
