@@ -1204,7 +1204,34 @@ public class MainActivity extends Activity {
                     13, android.R.color.system_neutral1_600, false));
             cardLayout.addView(row);
         }
-        if (calendarSegments == null && Store.queueCount(this) > 0) {
+        java.util.List<Object[]> queued = Store.queuedSegments(this);
+        if (!queued.isEmpty()) {
+            int insertAt = 0;
+            for (Object[] segment : queued) {
+                LinearLayout row = new LinearLayout(this);
+                row.setOrientation(LinearLayout.HORIZONTAL);
+                row.setGravity(Gravity.CENTER_VERTICAL);
+                row.setPadding(0, dp(8), 0, dp(8));
+                View dot = new View(this);
+                GradientDrawable circle = new GradientDrawable();
+                circle.setShape(GradientDrawable.OVAL);
+                circle.setColor(0xFFFF9F0A);
+                dot.setBackground(circle);
+                dot.setLayoutParams(new LinearLayout.LayoutParams(dp(10), dp(10)));
+                row.addView(dot);
+                TextView label = text(
+                        timeFormat.format(new java.util.Date((Long) segment[0])) + "–"
+                                + timeFormat.format(new java.util.Date((Long) segment[1]))
+                                + "  " + segment[2],
+                        14, android.R.color.system_neutral1_900, false);
+                label.setPadding(dp(14), 0, 0, 0);
+                label.setLayoutParams(new LinearLayout.LayoutParams(0,
+                        LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+                row.addView(label);
+                row.addView(text(formatDuration((Long) segment[1] - (Long) segment[0]),
+                        13, android.R.color.system_neutral1_600, false));
+                cardLayout.addView(row, insertAt++);
+            }
             View boundary = new View(this);
             boundary.setBackgroundColor(0xFFFF9F0A);
             LinearLayout.LayoutParams boundaryParams = new LinearLayout.LayoutParams(
@@ -1212,7 +1239,7 @@ public class MainActivity extends Activity {
             boundaryParams.topMargin = dp(8);
             boundaryParams.bottomMargin = dp(8);
             boundary.setLayoutParams(boundaryParams);
-            cardLayout.addView(boundary, 0);
+            cardLayout.addView(boundary, insertAt);
         }
         pageTimeline.addView(cardLayout);
     }

@@ -398,6 +398,30 @@ final class Store {
         return ids;
     }
 
+    // 未送信キューの区間: [開始ms, 終了ms, アプリ名]
+    static java.util.List<Object[]> queuedSegments(Context context) {
+        java.util.List<Object[]> result = new java.util.ArrayList<>();
+        File file = queueFile(context);
+        if (!file.exists()) return result;
+        try (BufferedReader reader = new BufferedReader(
+                new InputStreamReader(new FileInputStream(file), StandardCharsets.UTF_8))) {
+            String line;
+            while ((line = reader.readLine()) != null) {
+                try {
+                    JSONObject event = new JSONObject(line);
+                    long start = Instant.parse(event.getJSONObject("start")
+                            .getString("dateTime")).toEpochMilli();
+                    long end = Instant.parse(event.getJSONObject("end")
+                            .getString("dateTime")).toEpochMilli();
+                    result.add(new Object[]{start, end,
+                            event.optString("summary", "?")});
+                } catch (Exception ignored) {}
+            }
+        } catch (IOException ignored) {}
+        result.sort((a, b) -> Long.compare((Long) b[0], (Long) a[0]));
+        return result;
+    }
+
     static String lastFlushResult(Context context) {
         return prefs(context).getString("last_flush_result", "未送信");
     }
