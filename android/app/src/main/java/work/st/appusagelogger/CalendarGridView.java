@@ -263,7 +263,7 @@ public class CalendarGridView extends View {
             float laneWidth = columnWidth / lanes;
             float left = labelWidth + dayIndex * columnWidth + lane * laneWidth + 2;
             float top = startHour * hourHeight - scrollY;
-            float height = Math.max(durationHours * hourHeight, 3 * density);
+            float height = Math.max(durationHours * hourHeight, 1 * density);
             if (top + height < 0 || top > getHeight()) continue;
             paint.setColor(HourChartView.CATEGORY_COLORS[
                     Categories.categoryOf((String) segment[2])]);
@@ -277,7 +277,7 @@ public class CalendarGridView extends View {
                 if (Math.abs((Long) other[1] - start) < 120000) contPrev = true;
                 if (Math.abs((Long) other[0] - end) < 120000) contNext = true;
             }
-            float r = 6 * density;
+            float r = Math.min(6 * density, Math.min(height / 2, (laneWidth - 4) / 2));
             android.graphics.Path path = new android.graphics.Path();
             float right = left + laneWidth - 4;
             float bottom = top + height;
@@ -295,7 +295,7 @@ public class CalendarGridView extends View {
             if (!contPrev) path.quadTo(left, top, left + r, top);
             path.close();
             canvas.drawPath(path, paint);
-            if (height > 18 * density && laneWidth > 60 * density) {
+            if (height > 12 * density && laneWidth > 36 * density) {
                 paint.setColor(0xFFFFFFFF);
                 paint.setAlpha(255);
                 String label = Categories.displayName((String) segment[2]);
