@@ -1531,13 +1531,23 @@ public class MainActivity extends Activity {
 
     static int categoryOf(String app) {
         String a = app.toLowerCase();
+        // SNS
         if (a.contains("instagram") || a.contains("x.com") || a.equals("x")
-                || a.contains("twitter") || a.contains("threads")) return 0;
-        if (a.contains("youtube") || a.contains("netflix") || a.contains("twitch")) return 1;
+                || a.contains("twitter") || a.contains("threads")
+                || a.contains("note.com")) return 0;
+        // 動画
+        if (a.contains("youtube") || a.contains("netflix") || a.contains("twitch")
+                || a.contains("morphe")) return 1;
+        // 仕事・開発
         if (a.contains("ghostty") || a.contains("code") || a.contains("github")
-                || a.contains("Muse") || a.contains("chatgpt") || a.contains("calendar")
-                || a.contains("カレンダー") || a.contains("docs") || a.contains("設定")) return 2;
+                || a.contains("Muse") || a.contains("chatgpt") || a.contains("gemini")
+                || a.contains("calendar") || a.contains("カレンダー")
+                || a.contains("now-dashboard") || a.contains("console.cloud")
+                || a.contains("m3.material") || a.contains("coteditor")
+                || a.contains("docs.") || a.contains("accounts.google")) return 2;
+        // コミュニケーション
         if (a.contains("line") || a.contains("discord") || a.contains("slack")
+                || a.contains("beeper") || a.contains("messages")
                 || a.contains("メッセージ") || a.contains("mail")) return 3;
         return 4;
     }
