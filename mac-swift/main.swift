@@ -389,10 +389,23 @@ func flush() -> Int {
             let (status, _) = httpJSON(url, method: "POST", body: Data(line.utf8),
                 headers: ["Authorization": "Bearer \(token)", "Content-Type": "application/json"])
             if status != 200 && status != 409 {
-                lock.lock()
-                remaining.append(line)
-                if status == 403 || status == 429 || status >= 500 { stop = true }
-                lock.unlock()
+                if status == 400 || status == 404 {
+                    // 恒久エラーは隔離して再送ループを防ぐ
+                    let dead = dataDir.appendingPathComponent("queue-dead.jsonl")
+                    lock.lock()
+                    if let h = try? FileHandle(forWritingTo: dead) {
+                        h.seekToEndOfFile()
+                        h.write(Data((line + "\n").utf8)); try? h.close()
+                    } else {
+                        try? Data((line + "\n").utf8).write(to: dead)
+                    }
+                    lock.unlock()
+                } else {
+                    lock.lock()
+                    remaining.append(line)
+                    if status == 403 || status == 429 || status >= 500 { stop = true }
+                    lock.unlock()
+                }
                 NSLog("flush error status=%d", status)
             }
         }
@@ -773,6 +786,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var segmenter: Segmenter!
     var timer: Timer?
     var lastFlush = Date()
+    var flushInterval: Double = 1
     var lastIOSImport = Date(timeIntervalSince1970: 0)
     var isFlushing = false
     let defaults = UserDefaults.standard
@@ -876,7 +890,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             appendQueue(closed)
         }
         let queued = queueCount()
-        if queued > 0 && Date().timeIntervalSince(lastFlush) >= 1 {
+        if queued > 0 && Date().timeIntervalSince(lastFlush) >= flushInterval {
             flushAsync()
         }
     }
@@ -948,8 +962,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         lastFlush = Date()
         statusItem.button?.title = "◌"
         DispatchQueue.global(qos: .utility).async { [weak self] in
-            flush()
+            let sent = flush()
             DispatchQueue.main.async {
+                if sent == 0 {
+                    self?.flushInterval = min((self?.flushInterval ?? 1) * 2, 300)
+                } else {
+                    self?.flushInterval = 1
+                }
                 self?.isFlushing = false
                 self?.updateIcon()
             }
