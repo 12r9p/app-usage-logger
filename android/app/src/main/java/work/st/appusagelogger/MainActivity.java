@@ -1932,7 +1932,13 @@ public class MainActivity extends Activity {
     }
 
     private void buildSettings() {
-        pageSettings.addView(headerRow("設定")); pageSettings.addView(text("", 1,
+        pageSettings.addView(headerRow("設定"));
+        try {
+            String version = getPackageManager()
+                    .getPackageInfo(getPackageName(), 0).versionName;
+            pageSettings.addView(text("バージョン " + version, 12,
+                    android.R.color.system_neutral1_600, false));
+        } catch (Exception ignored) { } pageSettings.addView(text("", 1,
                 android.R.color.system_neutral1_900, true));
         SharedPreferences prefs = Store.prefs(this);
         LinearLayout cardLayout = card(android.R.color.system_neutral1_100);
