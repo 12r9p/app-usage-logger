@@ -53,36 +53,12 @@ public class MainActivity extends Activity {
         pages.addView(scrollOf(pageSettings));
         root.addView(pages);
         root.addView(bottomNav());
-        // 横スワイプで日付移動
-        android.view.GestureDetector detector = new android.view.GestureDetector(this,
-                new android.view.GestureDetector.SimpleOnGestureListener() {
-                    @Override public boolean onFling(android.view.MotionEvent e1,
-                            android.view.MotionEvent e2, float velocityX, float velocityY) {
-                        if (e1 == null || e2 == null) return false;
-                        float dx = e2.getX() - e1.getX();
-                        if (Math.abs(dx) > dp(80) && Math.abs(velocityX) > Math.abs(velocityY)) {
-                            if (dx > 0) {
-                                dayOffset--;
-                            } else if (dayOffset < 0) {
-                                dayOffset++;
-                            } else {
-                                return false;
-                            }
-                            fetchCalendar();
-                            rebuildPages();
-                            return true;
-                        }
-                        return false;
-                    }
-                });
-        root.setOnTouchListener((v, event) -> detector.onTouchEvent(event));
-        setContentView(root);
         buildToday();
         buildTimeline();
         buildSettings();
         buildStats();
         showPage(0);
-        fetchCalendar();
+        root.postDelayed(this::fetchCalendar, 600);
     }
 
     private int color(int id) { return getColor(id); }
@@ -285,7 +261,6 @@ public class MainActivity extends Activity {
         panel.setOrientation(LinearLayout.VERTICAL);
         panel.setBackgroundColor(color(android.R.color.system_neutral1_50));
         panel.setPadding(dp(20), dp(28), dp(20), dp(20));
-        panel.setElevation(dp(8));
         FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(
                 dp(280), FrameLayout.LayoutParams.MATCH_PARENT);
         panel.setLayoutParams(params);
@@ -434,7 +409,7 @@ public class MainActivity extends Activity {
             final boolean target = i == 1;
             label.setOnClickListener(v -> {
                 weekMode = target;
-                fetchCalendar();
+                root.postDelayed(this::fetchCalendar, 600);
                 rebuildPages();
             });
             segmented.addView(label);
