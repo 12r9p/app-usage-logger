@@ -629,6 +629,11 @@ func importIOSBiome() -> Int {
             }
         }
     }
+    // 既定の対応（2026-12-27特定）
+    nameById["EED3BDEB-50D6-4CDC-B544-CFACA869A79F"] = "iPhone 12 Pro"
+    nameById["3736F5B1-69CB-4851-9108-E3BBFE99F360"] = "iPad Pro M2"
+    nameById["BF1D4FA2-61B1-406D-AA74-2D91A184F829"] = "iPhone SE3"
+    nameById["3A2B52A1-1C71-425F-A882-79A96B1CBD10"] = "Apple Watch"
     let namesURL = dataDir.appendingPathComponent("device-names.json")
     if let data = try? Data(contentsOf: namesURL),
        let obj = try? JSONSerialization.jsonObject(with: data) as? [String: String] {
