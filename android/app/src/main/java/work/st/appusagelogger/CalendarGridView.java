@@ -206,10 +206,10 @@ public class CalendarGridView extends View {
         }
     }
 
+    private final Paint whitePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private Paint textPaintWhite(float density) {
-        Paint white = new Paint(Paint.ANTI_ALIAS_FLAG);
-        white.setColor(0xFFFFFFFF);
-        white.setTextSize(10 * density);
-        return white;
+        whitePaint.setColor(0xFFFFFFFF);
+        whitePaint.setTextSize(10 * density);
+        return whitePaint;
     }
 }

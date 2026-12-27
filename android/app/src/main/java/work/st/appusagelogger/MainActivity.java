@@ -147,7 +147,7 @@ public class MainActivity extends Activity {
     }
 
     private int color(int id) { return getColor(id); }
-    private int dp(float value) { return (int) (value * density * 0.85f); }
+    private int dp(float value) { return (int) (value * density * 0.75f); }
 
     private LinearLayout page() {
         LinearLayout layout = new LinearLayout(this);
@@ -273,7 +273,7 @@ public class MainActivity extends Activity {
     private TextView text(String value, float size, int colorId, boolean bold) {
         TextView view = new TextView(this);
         view.setText(value);
-        view.setTextSize(size * 0.85f);
+        view.setTextSize(size * 0.75f);
         view.setTextColor(color(colorId));
         if (bold) view.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         return view;
@@ -1036,6 +1036,8 @@ public class MainActivity extends Activity {
     private int calendarDays = 1;
     private final java.util.Set<String> calendarDevices = new java.util.HashSet<>();
     private java.util.List<Object[]> calendarPageSegments;
+    private long calendarCacheAt;
+    private int calendarCacheDays;
 
     private void buildCalendar() {
         pageCalendar.addView(headerRow("カレンダー"));
@@ -1217,10 +1219,18 @@ public class MainActivity extends Activity {
         }
         long from = cal.getTimeInMillis();
         long to = from + (long) calendarDays * 86400000L;
+        if (calendarPageSegments != null && calendarCacheDays == calendarDays
+                && System.currentTimeMillis() - calendarCacheAt < 300000) {
+            pageCalendar.removeAllViews();
+            buildCalendar();
+            return;
+        }
         if (progressBar != null) progressBar.setVisibility(View.VISIBLE);
         new Thread(() -> {
             java.util.List<Object[]> fetched = Store.calendarSegments(this, from, to);
             calendarPageSegments = fetched;
+            calendarCacheAt = System.currentTimeMillis();
+            calendarCacheDays = calendarDays;
             runOnUiThread(() -> {
                 if (progressBar != null) progressBar.setVisibility(View.GONE);
                 pageCalendar.removeAllViews();
