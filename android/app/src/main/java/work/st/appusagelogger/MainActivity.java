@@ -71,6 +71,7 @@ public class MainActivity extends Activity {
         pageTimeline = page();
         pageSettings = page();
         pageStats = page();
+        pageCalendar = page();
         todayScroll = pullScrollOf(pageToday, () -> {
             lastDataHash = 0;
             fetchCalendar();
