@@ -1797,6 +1797,8 @@ public class MainActivity extends Activity {
         LinearLayout head = new LinearLayout(this);
         head.setOrientation(LinearLayout.HORIZONTAL);
         head.setGravity(Gravity.CENTER_VERTICAL);
+        FrameLayout iconBox = new FrameLayout(this);
+        iconBox.setLayoutParams(new LinearLayout.LayoutParams(dp(40), dp(40)));
         TextView icon = new TextView(this);
         String shown = displayName(app);
         icon.setText(shown.isEmpty() ? "?" : shown.substring(0, 1));
@@ -1807,8 +1809,16 @@ public class MainActivity extends Activity {
         circle.setShape(GradientDrawable.OVAL);
         circle.setColor(HourChartView.CATEGORY_COLORS[categoryOf(app)]);
         icon.setBackground(circle);
-        icon.setLayoutParams(new LinearLayout.LayoutParams(dp(40), dp(40)));
-        head.addView(icon);
+        iconBox.addView(icon, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT));
+        android.widget.ImageView iconImage = new android.widget.ImageView(this);
+        iconImage.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+        iconBox.addView(iconImage, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT));
+        loadIcon(iconImage, app);
+        head.addView(iconBox);
         TextView name = text(displayName(app), 16, android.R.color.system_neutral1_900, false);
         name.setPadding(dp(12), 0, 0, 0);
         name.setLayoutParams(new LinearLayout.LayoutParams(0,
@@ -2212,6 +2222,64 @@ public class MainActivity extends Activity {
             return app.substring(app.lastIndexOf('.') + 1);
         }
         return app;
+    }
+
+
+    static final java.util.Map<String, android.graphics.Bitmap> ICON_CACHE =
+            new java.util.concurrent.ConcurrentHashMap<>();
+    static final java.util.Map<String, String> ICON_URLS = new java.util.HashMap<>();
+    static {
+        String[][] pairs = {
+            {"Muse", "anthropic"}, {"Ghostty", "ghostty"}, {"ghostty", "ghostty"},
+            {"Discord", "discord"}, {"Instagram", "instagram"}, {"X", "x"},
+            {"LINE", "line"}, {"Finder", "finder"}, {"Safari", "safari"},
+            {"Chrome", "googlechrome"}, {"Vivaldi", "vivaldi"},
+            {"Calendar", "googlecalendar"}, {"Mail", "gmail"},
+            {"Messages", "imessage"}, {"Google", "google"}, {"Beeper", "beeper"},
+            {"PayPay", "paypay"}, {"YouTube Morphe", "youtube"},
+            {"ASUS Launcher", "asus"},
+        };
+        for (String[] pair : pairs) {
+            ICON_URLS.put(pair[0], "https://cdn.simpleicons.org/" + pair[1]);
+        }
+    }
+
+    private void loadIcon(android.widget.ImageView view, String app) {
+        android.graphics.Bitmap cached = ICON_CACHE.get(app);
+        if (cached != null) { view.setImageBitmap(cached); return; }
+        new Thread(() -> {
+            try {
+                String url = ICON_URLS.get(app);
+                if (url == null && app.contains(".")
+                        && (app.endsWith(".com") || app.endsWith(".dev")
+                        || app.endsWith(".io") || app.endsWith(".jp"))) {
+                    url = "https://www.google.com/s2/favicons?domain=" + app + "&sz=64";
+                }
+                if (url == null && app.contains(".")) {
+                    java.net.URL lookup = new java.net.URL(
+                            "https://itunes.apple.com/lookup?bundleId="
+                            + java.net.URLEncoder.encode(app, "UTF-8") + "&country=JP");
+                    java.io.InputStream in = lookup.openStream();
+                    java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+                    byte[] buf = new byte[8192]; int n;
+                    while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+                    org.json.JSONObject json =
+                            new org.json.JSONObject(out.toString("UTF-8"));
+                    org.json.JSONArray results = json.optJSONArray("results");
+                    if (results != null && results.length() > 0) {
+                        url = results.getJSONObject(0).optString("artworkUrl100", "");
+                    }
+                }
+                if (url == null || url.isEmpty()) return;
+                java.io.InputStream in = new java.net.URL(url).openStream();
+                android.graphics.Bitmap bitmap =
+                        android.graphics.BitmapFactory.decodeStream(in);
+                if (bitmap != null) {
+                    ICON_CACHE.put(app, bitmap);
+                    runOnUiThread(() -> view.setImageBitmap(bitmap));
+                }
+            } catch (Exception ignored) {}
+        }).start();
     }
 
     static int categoryOf(String app) {
