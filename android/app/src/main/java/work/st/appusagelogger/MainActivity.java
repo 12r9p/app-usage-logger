@@ -259,8 +259,9 @@ public class MainActivity extends Activity {
             View pageView = (View) pages[i].getParent();
             pageView.setVisibility(i == index ? View.VISIBLE : View.GONE);
             if (i == index) {
+                pageView.setAlpha(0f);
                 pageView.setTranslationY(dp(16));
-                pageView.animate().translationY(0).setDuration(220)
+                pageView.animate().alpha(1f).translationY(0).setDuration(220)
                         .setInterpolator(new android.view.animation.DecelerateInterpolator())
                         .start();
             }
