@@ -33,6 +33,8 @@ public class MainActivity extends Activity {
     private boolean monthMode = false;
     private int lastDataHash = 0;
     private java.util.List<Object[]> statsSegments;
+    private PullRefreshScrollView todayScroll;
+    private PullRefreshScrollView timelineScroll;
 
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -61,8 +63,23 @@ public class MainActivity extends Activity {
         pageTimeline = page();
         pageSettings = page();
         pageStats = page();
-        pages.addView(scrollOf(pageToday));
-        pages.addView(scrollOf(pageTimeline));
+        todayScroll = pullScrollOf(pageToday, () -> {
+            lastDataHash = 0;
+            fetchCalendar();
+            todayScroll.postDelayed(() -> todayScroll.setRefreshing(false), 1200);
+        });
+        timelineScroll = pullScrollOf(pageTimeline, () -> {
+            new Thread(() -> {
+                Store.flush(this);
+                lastDataHash = 0;
+                fetchCalendar();
+                runOnUiThread(() ->
+                        timelineScroll.postDelayed(
+                                () -> timelineScroll.setRefreshing(false), 600));
+            }).start();
+        });
+        pages.addView(todayScroll);
+        pages.addView(timelineScroll);
         pages.addView(scrollOf(pageSettings));
         pages.addView(scrollOf(pageStats));
         root.addView(pages);
@@ -144,6 +161,15 @@ public class MainActivity extends Activity {
         pageToday.animate().translationX(0).setDuration(250)
                 .setInterpolator(new android.view.animation.DecelerateInterpolator())
                 .start();
+    }
+
+    private PullRefreshScrollView pullScrollOf(LinearLayout page,
+            PullRefreshScrollView.OnRefreshListener listener) {
+        PullRefreshScrollView scroll = new PullRefreshScrollView(this);
+        scroll.setFillViewport(true);
+        scroll.setOnRefreshListener(listener);
+        scroll.addView(page);
+        return scroll;
     }
 
     private LinearLayout bottomNav() {
