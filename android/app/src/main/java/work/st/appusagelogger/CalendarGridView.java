@@ -268,13 +268,37 @@ public class CalendarGridView extends View {
             paint.setColor(HourChartView.CATEGORY_COLORS[
                     Categories.categoryOf((String) segment[2])]);
             paint.setAlpha(210);
-            canvas.drawRoundRect(new RectF(left, top,
-                    left + laneWidth - 4, top + height),
-                    6 * density, 6 * density, paint);
+            boolean contPrev = false, contNext = false;
+            for (Object[] other : segments) {
+                if (other == segment) continue;
+                if (!java.util.Objects.equals(other[2], segment[2])) continue;
+                String otherDevice = other.length > 3 ? (String) other[3] : "android";
+                if (!otherDevice.equals(deviceName)) continue;
+                if (Math.abs((Long) other[1] - start) < 120000) contPrev = true;
+                if (Math.abs((Long) other[0] - end) < 120000) contNext = true;
+            }
+            float r = 6 * density;
+            android.graphics.Path path = new android.graphics.Path();
+            float right = left + laneWidth - 4;
+            float bottom = top + height;
+            path.moveTo(left + (contPrev ? 0 : r), top);
+            path.lineTo(right - (contPrev ? 0 : r), top);
+            if (!contPrev) path.quadTo(right, top, right, top + r);
+            else path.lineTo(right, top);
+            path.lineTo(right, bottom - (contNext ? 0 : r));
+            if (!contNext) path.quadTo(right, bottom, right - r, bottom);
+            else path.lineTo(right, bottom);
+            path.lineTo(left + (contNext ? 0 : r), bottom);
+            if (!contNext) path.quadTo(left, bottom, left, bottom - r);
+            else path.lineTo(left, bottom);
+            path.lineTo(left, top + (contPrev ? 0 : r));
+            if (!contPrev) path.quadTo(left, top, left + r, top);
+            path.close();
+            canvas.drawPath(path, paint);
             if (height > 18 * density && laneWidth > 60 * density) {
                 paint.setColor(0xFFFFFFFF);
                 paint.setAlpha(255);
-                String label = (String) segment[2];
+                String label = Categories.displayName((String) segment[2]);
                 if (label.length() > 12) label = label.substring(0, 12);
                 canvas.drawText(label, left + 4 * density,
                         top + 13 * density, textPaintWhite(density));
