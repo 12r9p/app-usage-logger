@@ -39,7 +39,7 @@ public class BarChartView extends View {
             return;
         }
         double max = 1;
-        for (Object[] row : rows) max = Math.max(max, Math.abs((Double) row[1]));
+        for (Object[] row : rows) max = Math.max(max, Math.abs(((Number) row[1]).doubleValue()));
         float density = getResources().getDisplayMetrics().density;
         float labelWidth = getWidth() * 0.30f;
         for (int i = 0; i < rows.size(); i++) {
@@ -52,12 +52,12 @@ public class BarChartView extends View {
             }
             canvas.drawText(label, 0, top + rowHeight * 0.62f, textPaint);
             float barMax = getWidth() - labelWidth - 52 * density;
-            float barWidth = (float) (barMax * Math.abs((Double) row[1]) / max);
-            paint.setColor((Integer) row[2]);
+            float barWidth = (float) (barMax * Math.abs(((Number) row[1]).doubleValue()) / max);
+            paint.setColor(row.length > 2 && row[2] instanceof Integer ? (Integer) row[2] : 0xFF0A84FF);
             canvas.drawRoundRect(new RectF(labelWidth, top + 6 * density,
                     labelWidth + Math.max(barWidth, 6 * density),
                     top + rowHeight - 8 * density), 8 * density, 8 * density, paint);
-            canvas.drawText((row.length > 3 ? (String) row[3] : Math.round((Double) row[1]) + "分"),
+            canvas.drawText((row.length > 3 ? (String) row[3] : Math.round(((Number) row[1]).doubleValue()) + "分"),
                     labelWidth + barMax + 6 * density, top + rowHeight * 0.62f, textPaint);
         }
     }

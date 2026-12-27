@@ -1118,6 +1118,15 @@ public class MainActivity extends Activity {
     }
 
     private void showAppDetail(String app) {
+        try { showAppDetailInner(app); }
+        catch (Exception e) {
+            android.widget.Toast.makeText(this,
+                    "詳細を表示できませんでした: " + e.getMessage(),
+                    android.widget.Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void showAppDetailInner(String app) {
         java.util.List<Object[]> source = statsSegments != null
                 ? statsSegments : currentSegments();
         long total = 0;
@@ -1176,7 +1185,8 @@ public class MainActivity extends Activity {
                 android.R.color.system_neutral1_900, false));
         java.util.List<Object[]> hourRows = new java.util.ArrayList<>();
         for (int h = 0; h < 24; h++) {
-            hourRows.add(new Object[]{h + "時", (long) (hourly[h] * 60000)});
+            hourRows.add(new Object[]{h + "時", hourly[h],
+                    HourChartView.CATEGORY_COLORS[categoryOf(app)]});
         }
         BarChartView hourBars = new BarChartView(this);
         hourBars.setRows(hourRows);
