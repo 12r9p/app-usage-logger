@@ -265,8 +265,10 @@ public class MainActivity extends Activity {
                         .setInterpolator(new android.view.animation.DecelerateInterpolator())
                         .start();
             }
-            if (i >= 4) continue;
-            int navIndex = index == 2 ? 3 : index == 4 ? 2 : index;
+        }
+        {
+            int navIndex = index == 2 ? 3 : index == 4 ? 2 : index == 3 ? -1 : index;
+            for (int i = 0; i < 4; i++) {
             GradientDrawable pill = new GradientDrawable();
             pill.setCornerRadius(dp(24));
             pill.setColor(i == navIndex
@@ -277,6 +279,7 @@ public class MainActivity extends Activity {
                     : android.R.color.system_neutral1_600));
             navLabels[i].setTypeface(Typeface.DEFAULT,
                     i == navIndex ? Typeface.BOLD : Typeface.NORMAL);
+            }
         }
     }
 
@@ -1096,6 +1099,7 @@ public class MainActivity extends Activity {
     }
 
     private int calendarDays = 1;
+    private int calendarOffsetDays = 0;
     private final java.util.Set<String> calendarDevices = new java.util.HashSet<>();
     private java.util.List<Object[]> calendarPageSegments;
     private long calendarCacheAt;
@@ -1103,6 +1107,60 @@ public class MainActivity extends Activity {
 
     private void buildCalendar() {
         pageCalendar.addView(headerRow("カレンダー"));
+        {
+            LinearLayout controls = new LinearLayout(this);
+            controls.setOrientation(LinearLayout.HORIZONTAL);
+            TextView todayButton = new TextView(this);
+            todayButton.setText("今日");
+            todayButton.setTextSize(11.0f);
+            todayButton.setPadding(dp(14), dp(7), dp(14), dp(7));
+            GradientDrawable todayBg = new GradientDrawable();
+            todayBg.setCornerRadius(dp(18));
+            todayBg.setColor(color(android.R.color.system_accent1_100));
+            todayButton.setBackground(todayBg);
+            todayButton.setTextColor(color(android.R.color.system_accent1_900));
+            ripple(todayButton);
+            todayButton.setOnClickListener(v -> {
+                calendarOffsetDays = 0;
+                calendarCacheDays = 0;
+                fetchCalendarPage();
+            });
+            controls.addView(todayButton);
+            TextView deviceDropdown = new TextView(this);
+            deviceDropdown.setText("デバイス ▼");
+            deviceDropdown.setTextSize(11.0f);
+            deviceDropdown.setPadding(dp(14), dp(7), dp(14), dp(7));
+            GradientDrawable deviceBg = new GradientDrawable();
+            deviceBg.setCornerRadius(dp(18));
+            deviceBg.setColor(color(android.R.color.system_neutral1_100));
+            deviceDropdown.setBackground(deviceBg);
+            deviceDropdown.setTextColor(color(android.R.color.system_neutral1_900));
+            LinearLayout.LayoutParams deviceParams = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT);
+            deviceParams.leftMargin = dp(8);
+            deviceDropdown.setLayoutParams(deviceParams);
+            ripple(deviceDropdown);
+            deviceDropdown.setOnClickListener(v -> {
+                java.util.Set<String> devices = new java.util.TreeSet<>();
+                if (calendarPageSegments != null) {
+                    for (Object[] segment : calendarPageSegments) {
+                        if (segment.length > 3) devices.add((String) segment[3]);
+                    }
+                }
+                java.util.List<String> options = new java.util.ArrayList<>();
+                options.add("すべて");
+                options.addAll(devices);
+                showBottomSheet("デバイス", options, "すべて", selected -> {
+                    calendarDevices.clear();
+                    if (!"すべて".equals(selected)) calendarDevices.add(selected);
+                    pageCalendar.removeAllViews();
+                    buildCalendar();
+                });
+            });
+            controls.addView(deviceDropdown);
+            pageCalendar.addView(controls);
+        }
         {
             java.util.Set<String> devices = new java.util.TreeSet<>();
             if (calendarPageSegments != null) {
@@ -1174,6 +1232,7 @@ public class MainActivity extends Activity {
         cal.set(java.util.Calendar.MINUTE, 0);
         cal.set(java.util.Calendar.SECOND, 0);
         cal.set(java.util.Calendar.MILLISECOND, 0);
+        cal.add(java.util.Calendar.DAY_OF_MONTH, calendarOffsetDays);
         if (calendarDays == 7) {
             int dow = (cal.get(java.util.Calendar.DAY_OF_WEEK) + 5) % 7;
             cal.add(java.util.Calendar.DAY_OF_MONTH, -dow);
@@ -1248,6 +1307,11 @@ public class MainActivity extends Activity {
                 }
             }
             gridView.setData(filtered, rangeStart, calendarDays);
+            gridView.onSwipeDays = direction -> {
+                calendarOffsetDays += direction * calendarDays;
+                calendarCacheDays = 0;
+                fetchCalendarPage();
+            };
             gridView.onSegmentTap = segment -> {
                 java.text.SimpleDateFormat format =
                         new java.text.SimpleDateFormat("M/d HH:mm", java.util.Locale.JAPAN);
@@ -1278,6 +1342,7 @@ public class MainActivity extends Activity {
         cal.set(java.util.Calendar.MINUTE, 0);
         cal.set(java.util.Calendar.SECOND, 0);
         cal.set(java.util.Calendar.MILLISECOND, 0);
+        cal.add(java.util.Calendar.DAY_OF_MONTH, calendarOffsetDays);
         if (calendarDays == 7) {
             int dow = (cal.get(java.util.Calendar.DAY_OF_WEEK) + 5) % 7;
             cal.add(java.util.Calendar.DAY_OF_MONTH, -dow);

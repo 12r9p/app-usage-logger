@@ -20,6 +20,7 @@ public class CalendarGridView extends View {
     private float downX;
     private float downY;
     public java.util.function.Consumer<Object[]> onSegmentTap;
+    public java.util.function.IntConsumer onSwipeDays;
     private boolean pinching;
     private boolean suppressScrollUntilUp;
     private float pinchStartDistance;
@@ -89,6 +90,12 @@ public class CalendarGridView extends View {
                 downY = event.getY();
                 break;
             case MotionEvent.ACTION_UP:
+                if (onSwipeDays != null
+                        && Math.abs(event.getX() - downX) > 120
+                        && Math.abs(event.getX() - downX)
+                                > Math.abs(event.getY() - downY) * 1.5) {
+                    onSwipeDays.accept(event.getX() < downX ? 1 : -1);
+                }
                 suppressScrollUntilUp = false;
                 pinching = false;
                 if (Math.abs(event.getX() - downX) < 12
