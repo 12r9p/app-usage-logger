@@ -19,7 +19,7 @@ cat > "$APP/Contents/Info.plist" <<'EOF'
 <key>NSAppleEventsUsageDescription</key><string>前面ブラウザのURLを記録するために使います。</string>
 </dict></plist>
 EOF
-swiftc -O -o "$APP/Contents/MacOS/AppUsageLogger" "$ROOT/mac-swift/main.swift" \
+swiftc -O -o "$APP/Contents/MacOS/AppUsageLogger" "$ROOT/mac-swift/Core.swift" "$ROOT/mac-swift/IOSImport.swift" "$ROOT/mac-swift/main.swift" \
   -framework AppKit -framework ApplicationServices
 codesign --force --sign - "$APP"
 cat > "$PLIST" <<EOF

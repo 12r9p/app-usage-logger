@@ -266,7 +266,7 @@ public class CalendarGridView extends View {
             float height = Math.max(durationHours * hourHeight, 3 * density);
             if (top + height < 0 || top > getHeight()) continue;
             paint.setColor(HourChartView.CATEGORY_COLORS[
-                    MainActivity.categoryOf((String) segment[2])]);
+                    Categories.categoryOf((String) segment[2])]);
             paint.setAlpha(210);
             canvas.drawRoundRect(new RectF(left, top,
                     left + laneWidth - 4, top + height),

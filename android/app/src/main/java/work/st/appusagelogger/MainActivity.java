@@ -402,7 +402,7 @@ public class MainActivity extends Activity {
             java.util.Calendar cal = java.util.Calendar.getInstance();
             cal.setTimeInMillis(start);
             hourly[cal.get(java.util.Calendar.HOUR_OF_DAY)]
-                    [categoryOf((String) segment[2])] += (end - start) / 60000.0;
+                    [Categories.categoryOf((String) segment[2])] += (end - start) / 60000.0;
         }
         LinearLayout hero = card(android.R.color.system_accent1_100);
         hero.addView(text(monthMode ? "30日間の合計" : weekMode ? "7日間の合計" : "今日の合計", 14, android.R.color.system_accent1_900, false));
@@ -428,7 +428,7 @@ public class MainActivity extends Activity {
             for (Object[] segment : segments) {
                 int index = (int) (((Long) segment[0] - base.getTimeInMillis()) / 86400000L);
                 if (index >= 0 && index < days) {
-                    daily[index][categoryOf((String) segment[2])] +=
+                    daily[index][Categories.categoryOf((String) segment[2])] +=
                             ((Long) segment[1] - (Long) segment[0]) / 60000.0;
                 }
             }
@@ -572,7 +572,7 @@ public class MainActivity extends Activity {
         for (Object[] segment : allSegments) {
             boolean filterOk = "all".equals(statsFilter)
                     || statsFilter.equals(segment[2])
-                    || statsFilter.equals(categoryNames[categoryOf((String) segment[2])]);
+                    || statsFilter.equals(categoryNames[Categories.categoryOf((String) segment[2])]);
             boolean deviceOk = "all".equals(statsDevice)
                     || statsDevice.equals(segment.length > 3 ? segment[3] : "android");
             if (filterOk && deviceOk) {
@@ -699,11 +699,11 @@ public class MainActivity extends Activity {
             if (current) {
                 thisWeek += duration;
                 thisApps.merge((String) segment[2], duration, Long::sum);
-                thisCat[categoryOf((String) segment[2])] += duration;
+                thisCat[Categories.categoryOf((String) segment[2])] += duration;
             } else {
                 lastWeek += duration;
                 lastApps.merge((String) segment[2], duration, Long::sum);
-                lastCat[categoryOf((String) segment[2])] += duration;
+                lastCat[Categories.categoryOf((String) segment[2])] += duration;
             }
         }
         LinearLayout cardLayout = card(android.R.color.system_accent1_100);
@@ -818,7 +818,7 @@ public class MainActivity extends Activity {
                 .limit(6)
                 .forEach(e -> focusRows.add(new Object[]{e.getKey(),
                         e.getValue() / 60000.0,
-                        HourChartView.CATEGORY_COLORS[categoryOf(e.getKey())]}));
+                        HourChartView.CATEGORY_COLORS[Categories.categoryOf(e.getKey())]}));
         BarChartView focusBars = new BarChartView(this);
         focusBars.setRows(focusRows);
         focusCard.addView(focusBars);
@@ -1167,7 +1167,7 @@ public class MainActivity extends Activity {
         java.util.Map<String, Long> paths = new java.util.HashMap<>();
         java.util.Map<String, Long> devices = new java.util.HashMap<>();
         double[] weekday = new double[7];
-        int category = categoryOf(app);
+        int category = Categories.categoryOf(app);
         for (Object[] segment : source) {
             if (!app.equals(segment[2])) continue;
             long duration = (Long) segment[1] - (Long) segment[0];
@@ -1483,7 +1483,7 @@ public class MainActivity extends Activity {
                 for (Object[] segment : calendarPageSegments) {
                     int index = (int) (((Long) segment[0] - rangeStart) / 86400000L);
                     if (index >= 0 && index < 31) {
-                        daily[index][categoryOf((String) segment[2])] +=
+                        daily[index][Categories.categoryOf((String) segment[2])] +=
                                 ((Long) segment[1] - (Long) segment[0]) / 60000.0;
                     }
                 }
@@ -1800,14 +1800,14 @@ public class MainActivity extends Activity {
         FrameLayout iconBox = new FrameLayout(this);
         iconBox.setLayoutParams(new LinearLayout.LayoutParams(dp(40), dp(40)));
         TextView icon = new TextView(this);
-        String shown = displayName(app);
+        String shown = Categories.displayName(app);
         icon.setText(shown.isEmpty() ? "?" : shown.substring(0, 1));
         icon.setTextColor(Color.WHITE);
         icon.setTextSize(13.6f);
         icon.setGravity(Gravity.CENTER);
         GradientDrawable circle = new GradientDrawable();
         circle.setShape(GradientDrawable.OVAL);
-        circle.setColor(HourChartView.CATEGORY_COLORS[categoryOf(app)]);
+        circle.setColor(HourChartView.CATEGORY_COLORS[Categories.categoryOf(app)]);
         icon.setBackground(circle);
         iconBox.addView(icon, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
@@ -1819,7 +1819,7 @@ public class MainActivity extends Activity {
                 FrameLayout.LayoutParams.MATCH_PARENT));
         loadIcon(iconImage, app);
         head.addView(iconBox);
-        TextView name = text(displayName(app), 16, android.R.color.system_neutral1_900, false);
+        TextView name = text(Categories.displayName(app), 16, android.R.color.system_neutral1_900, false);
         name.setPadding(dp(12), 0, 0, 0);
         name.setLayoutParams(new LinearLayout.LayoutParams(0,
                 LinearLayout.LayoutParams.WRAP_CONTENT, 1));
@@ -1840,7 +1840,7 @@ public class MainActivity extends Activity {
         View barFill = new View(this);
         GradientDrawable fill = new GradientDrawable();
         fill.setCornerRadius(dp(4));
-        fill.setColor(HourChartView.CATEGORY_COLORS[categoryOf(app)]);
+        fill.setColor(HourChartView.CATEGORY_COLORS[Categories.categoryOf(app)]);
         barFill.setBackground(fill);
         barTrack.post(() -> {
             int width = (int) (barTrack.getWidth() * ((double) ms / max));
@@ -1857,7 +1857,7 @@ public class MainActivity extends Activity {
         String[] names = {"SNS", "動画", "AI", "仕事・開発", "コミュニケーション", "その他"};
         long[] totals = new long[6];
         for (Object[] segment : segments) {
-            totals[categoryOf((String) segment[2])] +=
+            totals[Categories.categoryOf((String) segment[2])] +=
                     (Long) segment[1] - (Long) segment[0];
         }
         LinearLayout cardLayout = card(android.R.color.system_neutral1_100);
@@ -2034,7 +2034,7 @@ public class MainActivity extends Activity {
             View dot = new View(this);
             GradientDrawable circle = new GradientDrawable();
             circle.setShape(GradientDrawable.OVAL);
-            circle.setColor(HourChartView.CATEGORY_COLORS[categoryOf((String) segment[2])]);
+            circle.setColor(HourChartView.CATEGORY_COLORS[Categories.categoryOf((String) segment[2])]);
             dot.setBackground(circle);
             dot.setLayoutParams(new LinearLayout.LayoutParams(dp(10), dp(10)));
             row.addView(dot);
@@ -2182,67 +2182,6 @@ public class MainActivity extends Activity {
     }
 
 
-    static final java.util.Map<String, String> APP_NAMES = new java.util.HashMap<>();
-    static {
-        String[][] pairs = {
-            {"com.apple.MobileSMS", "メッセージ"}, {"com.apple.mobilecal", "カレンダー"},
-            {"com.apple.Preferences", "設定"}, {"com.google.ios.youtube", "YouTube"},
-            {"com.apple.mobiletimer", "時計"}, {"com.facebook.hatch", "Muse"},
-            {"com.apple.DocumentsApp", "ファイル"}, {"com.apple.Preview", "プレビュー"},
-            {"com.goodnotesapp.x", "GoodNotes"}, {"com.apple.mobilemail", "メール"},
-            {"com.apple.weather", "天気"}, {"com.apple.shortcuts", "ショートカット"},
-            {"com.apple.AppStore", "App Store"}, {"com.apple.reminders", "リマインダー"},
-            {"com.google.Authenticator", "Google Authenticator"},
-            {"com.apple.Passwords", "パスワード"}, {"com.apple.mobilenotes", "メモ"},
-            {"com.apple.findmy", "探す"}, {"com.apple.mobileslideshow", "写真"},
-            {"org.whispersystems.signal", "Signal"}, {"com.automattic.beeper", "Beeper"},
-            {"com.google.gemini", "Gemini"}, {"com.hammerandchisel.discord", "Discord"},
-            {"com.google.Drive", "Google Drive"}, {"com.apple.mobilesafari", "Safari"},
-            {"com.google.Dynamite", "Google Chat"}, {"com.apple.TestFlight", "TestFlight"},
-            {"com.apple.Translate", "翻訳"}, {"com.apple.MobileAddressBook", "連絡先"},
-            {"com.google.photos", "Google Photos"}, {"net.whatsapp.WhatsApp", "WhatsApp"},
-            {"com.amazon.aiv.AIVApp", "Prime Video"}, {"com.apple.mobilephone", "電話"},
-            {"com.apple.facetime", "FaceTime"}, {"com.apple.Health", "ヘルスケア"},
-            {"md.obsidian", "Obsidian"}, {"com.spotify.client", "Spotify"},
-            {"jp.naver.line", "LINE"}, {"com.newchat.hai", "setlog"},
-            {"com.atebits.Tweetie2", "X"}, {"com.burbn.instagram", "Instagram"},
-            {"com.apple.camera", "カメラ"}, {"com.apple.NanoCalendar", "カレンダー"},
-            {"com.apple.NanoSleep.watchkitapp", "睡眠"}, {"com.apple.NanoAlarm", "アラーム"},
-            {"com.apple.weather.watchapp", "天気"}, {"com.starbucks.jp", "スターバックス"},
-            {"jp.pay2.app.ios", "PayPay"}, {"so.oooo.hanmo", "hanmo"},
-        };
-        for (String[] pair : pairs) APP_NAMES.put(pair[0], pair[1]);
-    }
-
-    static String displayName(String app) {
-        String name = APP_NAMES.get(app);
-        if (name != null) return name;
-        if (app.contains(".") && !app.endsWith(".com") && !app.endsWith(".dev")
-                && !app.endsWith(".io") && !app.endsWith(".jp")) {
-            return app.substring(app.lastIndexOf('.') + 1);
-        }
-        return app;
-    }
-
-
-    static final java.util.Map<String, android.graphics.Bitmap> ICON_CACHE =
-            new java.util.concurrent.ConcurrentHashMap<>();
-    static final java.util.Map<String, String> ICON_URLS = new java.util.HashMap<>();
-    static {
-        String[][] pairs = {
-            {"Muse", "anthropic"}, {"Ghostty", "ghostty"}, {"ghostty", "ghostty"},
-            {"Discord", "discord"}, {"Instagram", "instagram"}, {"X", "x"},
-            {"LINE", "line"}, {"Finder", "finder"}, {"Safari", "safari"},
-            {"Chrome", "googlechrome"}, {"Vivaldi", "vivaldi"},
-            {"Calendar", "googlecalendar"}, {"Mail", "gmail"},
-            {"Messages", "imessage"}, {"Google", "google"}, {"Beeper", "beeper"},
-            {"PayPay", "paypay"}, {"YouTube Morphe", "youtube"},
-            {"ASUS Launcher", "asus"},
-        };
-        for (String[] pair : pairs) {
-            ICON_URLS.put(pair[0], "https://cdn.simpleicons.org/" + pair[1]);
-        }
-    }
 
     private void loadIcon(android.widget.ImageView view, String app) {
         android.graphics.Bitmap cached = ICON_CACHE.get(app);
@@ -2280,45 +2219,6 @@ public class MainActivity extends Activity {
                 }
             } catch (Exception ignored) {}
         }).start();
-    }
-
-    static int categoryOf(String app) {
-        String a = app.toLowerCase();
-        // SNS
-        if (a.contains("instagram") || a.contains("x.com") || a.equals("x")
-                || a.contains("twitter") || a.contains("threads")
-                || a.contains("note.com") || a.contains("tweetie")
-                || a.contains("newchat") || a.contains("burbn")) return 0;
-        // 動画
-        if (a.contains("youtube") || a.contains("netflix") || a.contains("twitch")
-                || a.contains("morphe") || a.contains("amazon.aiv")) return 1;
-        // AI
-        if (a.contains("muse") || a.contains("chatgpt") || a.contains("gemini")
-                || a.contains("claude") || a.contains("copilot")
-                || a.contains("facebook.hatch")) return 2;
-        // 仕事・開発
-        if (a.contains("ghostty") || a.contains("code") || a.contains("github")
-                || a.contains("calendar") || a.contains("カレンダー")
-                || a.contains("now-dashboard") || a.contains("console.cloud")
-                || a.contains("m3.material") || a.contains("coteditor")
-                || a.contains("docs.") || a.contains("accounts.google")
-                || a.contains("goodnotes") || a.contains("preview")
-                || a.contains("obsidian") || a.contains("documentsapp")
-                || a.contains("mobilenotes") || a.contains("mobilecal")
-                || a.contains("reminders") || a.contains("google.drive")) return 3;
-        // コミュニケーション
-        if (a.contains("line") || a.contains("discord") || a.contains("slack")
-                || a.contains("beeper") || a.contains("messages")
-                || a.contains("メッセージ") || a.contains("mail")
-                || a.contains("mobilesms") || a.contains("signal")
-                || a.contains("whatsapp") || a.contains("dynamite")) return 4;
-        return 5;
-    }
-
-    private String formatDuration(long ms) {
-        long minutes = ms / 60000;
-        if (minutes < 60) return minutes + "分";
-        return (minutes / 60) + "時間" + (minutes % 60) + "分";
     }
 
     private void googleLogin() {
@@ -2367,4 +2267,28 @@ public class MainActivity extends Activity {
         }).start();
     }
 
+    static final java.util.Map<String, android.graphics.Bitmap> ICON_CACHE =
+        new java.util.concurrent.ConcurrentHashMap<>();
+    static final java.util.Map<String, String> ICON_URLS = new java.util.HashMap<>();
+    static {
+        String[][] pairs = {
+            {"Muse", "anthropic"}, {"Ghostty", "ghostty"}, {"ghostty", "ghostty"},
+            {"Discord", "discord"}, {"Instagram", "instagram"}, {"X", "x"},
+            {"LINE", "line"}, {"Finder", "finder"}, {"Safari", "safari"},
+            {"Chrome", "googlechrome"}, {"Vivaldi", "vivaldi"},
+            {"Calendar", "googlecalendar"}, {"Mail", "gmail"},
+            {"Messages", "imessage"}, {"Google", "google"}, {"Beeper", "beeper"},
+            {"PayPay", "paypay"}, {"YouTube Morphe", "youtube"},
+            {"ASUS Launcher", "asus"},
+        };
+        for (String[] pair : pairs) {
+            ICON_URLS.put(pair[0], "https://cdn.simpleicons.org/" + pair[1]);
+        }
+    }
+
+    private String formatDuration(long ms) {
+        long minutes = ms / 60000;
+        if (minutes < 60) return minutes + "分";
+        return (minutes / 60) + "時間" + (minutes % 60) + "分";
+    }
 }
