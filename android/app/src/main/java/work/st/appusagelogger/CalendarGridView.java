@@ -20,6 +20,8 @@ public class CalendarGridView extends View {
     private float downX;
     private float downY;
     public java.util.function.Consumer<Object[]> onSegmentTap;
+    private boolean pinching;
+    private boolean suppressScrollUntilUp;
     private java.util.List<String> deviceOrder = new java.util.ArrayList<>();
     private final ScaleGestureDetector scaleDetector;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -80,6 +82,8 @@ public class CalendarGridView extends View {
                 downY = event.getY();
                 break;
             case MotionEvent.ACTION_UP:
+                suppressScrollUntilUp = false;
+                pinching = false;
                 if (Math.abs(event.getX() - downX) < 12
                         && Math.abs(event.getY() - downY) < 12
                         && onSegmentTap != null && segments != null) {
@@ -108,8 +112,18 @@ public class CalendarGridView extends View {
                     }
                 }
                 break;
+            case MotionEvent.ACTION_POINTER_DOWN:
+                pinching = true;
+                suppressScrollUntilUp = true;
+                break;
+            case MotionEvent.ACTION_POINTER_UP:
+                pinching = false;
+                lastTouchY = event.getY(0);
+                break;
             case MotionEvent.ACTION_MOVE:
-                if (!scaleDetector.isInProgress()) {
+                if (!scaleDetector.isInProgress() && !pinching
+                        && !suppressScrollUntilUp
+                        && event.getPointerCount() == 1) {
                     scrollY -= event.getY() - lastTouchY;
                     scrollY = Math.max(0, Math.min(scrollY,
                             Math.max(0, contentHeight - getHeight())));
