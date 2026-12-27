@@ -10,7 +10,7 @@ rm -rf "$OUT"; mkdir -p "$OUT/gen" "$OUT/classes"
 "$BT/aapt2" compile --dir "$PROJ/app/src/main/res" -o "$OUT/compiled.zip"
 "$BT/aapt2" link -o "$OUT/unsigned.apk" -I "$SDK/platforms/android-31/android.jar" \
   --manifest "$PROJ/app/src/main/AndroidManifest.xml" --java "$OUT/gen" \
-  --version-code "$(date +%s)" --version-name "$(date +%Y%m%d.%H%M)" \
+  --version-code "$(date +%s)" --version-name "$(TZ=Asia/Tokyo date +%Y%m%d.%H%M)" \
   "$OUT/compiled.zip"
 find "$PROJ/app/src/main/java" "$OUT/gen" -name '*.java' > "$OUT/sources.txt"
 "${JAVA_HOME:+$JAVA_HOME/bin/}javac" -encoding UTF-8 -cp "$SDK/platforms/android-31/android.jar" -d "$OUT/classes" @"$OUT/sources.txt"
