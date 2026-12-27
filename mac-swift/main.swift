@@ -1120,6 +1120,15 @@ case "ios-rename":
 case "ios-import":
     print("取り込み: \(importIOSBiome()) 件")
     print("送信済み: \(flush()) 件")
+case "flush-burst":
+    // 1000件ずつ一気に送る
+    var total = 0
+    while true {
+        let sent = flush()
+        total += sent
+        print("送信済み累計: \(total) 件")
+        if sent == 0 { break }
+    }
 case "flush":
     print("送信済み: \(flush()) 件")
 case "setup-permissions":
