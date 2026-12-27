@@ -1171,6 +1171,44 @@ public class MainActivity extends Activity {
             else if (calendarDays == 30) {
                 label = (labelCal.get(java.util.Calendar.MONTH) + 1) + "月";
             }
+            {
+                LinearLayout dateHeader = new LinearLayout(this);
+                dateHeader.setOrientation(LinearLayout.HORIZONTAL);
+                dateHeader.setPadding(dp(36), dp(4), 0, dp(4));
+                String[] weekdays = {"日", "月", "火", "水", "木", "金", "土"};
+                int headerDays = calendarDays == 30 ? 7 : calendarDays;
+                for (int i = 0; i < headerDays; i++) {
+                    java.util.Calendar dayCal = java.util.Calendar.getInstance();
+                    dayCal.add(java.util.Calendar.DAY_OF_MONTH,
+                            calendarOffsetDays + i);
+                    LinearLayout cell = new LinearLayout(this);
+                    cell.setOrientation(LinearLayout.VERTICAL);
+                    cell.setGravity(Gravity.CENTER);
+                    TextView weekday = text(weekdays[dayCal.get(
+                            java.util.Calendar.DAY_OF_WEEK) - 1], 11,
+                            android.R.color.system_neutral1_600, false);
+                    weekday.setGravity(Gravity.CENTER);
+                    cell.addView(weekday);
+                    TextView date = text(String.valueOf(
+                            dayCal.get(java.util.Calendar.DAY_OF_MONTH)), 16,
+                            android.R.color.system_neutral1_900, true);
+                    date.setGravity(Gravity.CENTER);
+                    if (calendarOffsetDays + i == 0) {
+                        GradientDrawable circle = new GradientDrawable();
+                        circle.setShape(GradientDrawable.OVAL);
+                        circle.setColor(color(android.R.color.system_accent1_700));
+                        date.setBackground(circle);
+                        date.setTextColor(Color.WHITE);
+                        date.setWidth(dp(36));
+                        date.setHeight(dp(36));
+                    }
+                    cell.addView(date);
+                    cell.setLayoutParams(new LinearLayout.LayoutParams(0,
+                            LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+                    dateHeader.addView(cell);
+                }
+                pageCalendar.addView(dateHeader);
+            }
             pageCalendar.addView(text(label, 18,
                     android.R.color.system_neutral1_900, true));
         }

@@ -208,6 +208,17 @@ public class CalendarGridView extends View {
         float hourHeight = hourHeightDp * density;
         float labelWidth = 36 * density;
         float columnWidth = (getWidth() - labelWidth) / days;
+        // 時間帯の帯
+        paint.setColor(0xFFFFFFFF);
+        paint.setAlpha(160);
+        for (int hour = 0; hour < 24; hour++) {
+            float y = hour * hourHeight - scrollY;
+            if (y + hourHeight < 0 || y > getHeight()) continue;
+            canvas.drawRoundRect(new RectF(labelWidth, y + 2,
+                    getWidth() - 4, y + hourHeight - 2),
+                    10 * density, 10 * density, paint);
+        }
+        paint.setAlpha(255);
         // 時間グリッド
         for (int hour = 0; hour <= 24; hour++) {
             float y = hour * hourHeight - scrollY;
@@ -228,7 +239,7 @@ public class CalendarGridView extends View {
                 float nowHour = now.get(java.util.Calendar.HOUR_OF_DAY)
                         + now.get(java.util.Calendar.MINUTE) / 60f;
                 float y = nowHour * hourHeight - scrollY;
-                paint.setColor(0xFFFF3B30);
+                paint.setColor(0xFF202124);
                 paint.setAlpha(255);
                 float x0 = labelWidth + nowDay * columnWidth;
                 canvas.drawRect(new RectF(x0, y - density, x0 + columnWidth, y + density), paint);
