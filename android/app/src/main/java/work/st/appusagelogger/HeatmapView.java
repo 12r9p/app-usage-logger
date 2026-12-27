@@ -9,8 +9,8 @@ import android.view.View;
 // 曜日×時間帯ヒートマップ [7][24] 分
 public class HeatmapView extends View {
     private final double[][] values = new double[7][24];
-    private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint textPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.LINEAR_TEXT_FLAG | Paint.SUBPIXEL_TEXT_FLAG);
+    private final Paint textPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.LINEAR_TEXT_FLAG | Paint.SUBPIXEL_TEXT_FLAG);
     private static final String[] DAYS = {"日", "月", "火", "水", "木", "金", "土"};
 
     public HeatmapView(Context context) {

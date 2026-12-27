@@ -22,11 +22,15 @@ public class CalendarGridView extends View {
     public java.util.function.Consumer<Object[]> onSegmentTap;
     private boolean pinching;
     private boolean suppressScrollUntilUp;
+    private float pinchStartDistance;
+    private float pinchStartHourHeight;
+    private float pinchStartScrollY;
+    private float pinchFocalY;
     private java.util.List<String> deviceOrder = new java.util.ArrayList<>();
     private final ScaleGestureDetector scaleDetector;
-    private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint textPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint gridPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.LINEAR_TEXT_FLAG | Paint.SUBPIXEL_TEXT_FLAG);
+    private final Paint textPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.LINEAR_TEXT_FLAG | Paint.SUBPIXEL_TEXT_FLAG);
+    private final Paint gridPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.LINEAR_TEXT_FLAG | Paint.SUBPIXEL_TEXT_FLAG);
 
     public CalendarGridView(Context context) {
         super(context);
@@ -117,12 +121,33 @@ public class CalendarGridView extends View {
             case MotionEvent.ACTION_POINTER_DOWN:
                 pinching = true;
                 suppressScrollUntilUp = true;
+                if (event.getPointerCount() >= 2) {
+                    pinchStartDistance = Math.abs(event.getY(0) - event.getY(1));
+                    pinchStartHourHeight = hourHeightDp;
+                    pinchStartScrollY = scrollY;
+                    pinchFocalY = (event.getY(0) + event.getY(1)) / 2f;
+                }
                 break;
             case MotionEvent.ACTION_POINTER_UP:
                 pinching = false;
                 lastTouchY = event.getY(0);
                 break;
             case MotionEvent.ACTION_MOVE:
+                if (pinching && event.getPointerCount() >= 2
+                        && pinchStartDistance > 0) {
+                    float density3 = getResources().getDisplayMetrics().density;
+                    float distance = Math.abs(event.getY(0) - event.getY(1));
+                    float focalY = (event.getY(0) + event.getY(1)) / 2f;
+                    float hourAtFocal = (pinchStartScrollY + pinchFocalY)
+                            / (pinchStartHourHeight * density3);
+                    hourHeightDp = Math.max(10f, Math.min(720f,
+                            pinchStartHourHeight * distance / pinchStartDistance));
+                    scrollY = hourAtFocal * hourHeightDp * density3 - focalY;
+                    float contentHeight = 24 * hourHeightDp * density3;
+                    scrollY = Math.max(0, Math.min(scrollY,
+                            Math.max(0, contentHeight - getHeight())));
+                    invalidate();
+                }
                 if (!scaleDetector.isInProgress() && !pinching
                         && !suppressScrollUntilUp
                         && event.getPointerCount() == 1) {
@@ -208,7 +233,7 @@ public class CalendarGridView extends View {
         }
     }
 
-    private final Paint whitePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint whitePaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.LINEAR_TEXT_FLAG | Paint.SUBPIXEL_TEXT_FLAG);
     private Paint textPaintWhite(float density) {
         whitePaint.setColor(0xFFFFFFFF);
         whitePaint.setTextSize(10 * density);

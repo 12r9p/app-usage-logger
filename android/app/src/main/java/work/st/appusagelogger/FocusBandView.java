@@ -10,8 +10,8 @@ import java.util.List;
 // Web版と同じ集中モードの1日バンド（0-24時）
 public class FocusBandView extends View {
     private List<Object[]> segments;
-    private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint textPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.LINEAR_TEXT_FLAG | Paint.SUBPIXEL_TEXT_FLAG);
+    private final Paint textPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.LINEAR_TEXT_FLAG | Paint.SUBPIXEL_TEXT_FLAG);
     private static final int[] COLORS = {0xFF5E5CE6, 0xFFBF5AF2, 0xFF64D2FF, 0xFFFF9F0A};
 
     public FocusBandView(Context context) {

@@ -12,9 +12,9 @@ public class BatteryChartView extends View {
     private List<float[]> points; // [時刻割合0-1, 残量%]
     private java.util.Map<String, List<float[]>> series;
     static final int[] DEVICE_COLORS = {0xFF30D158, 0xFF0A84FF, 0xFFFF9F0A, 0xFFFF375F};
-    private final Paint linePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint gridPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint textPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint linePaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.LINEAR_TEXT_FLAG | Paint.SUBPIXEL_TEXT_FLAG);
+    private final Paint gridPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.LINEAR_TEXT_FLAG | Paint.SUBPIXEL_TEXT_FLAG);
+    private final Paint textPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.LINEAR_TEXT_FLAG | Paint.SUBPIXEL_TEXT_FLAG);
 
     public BatteryChartView(Context context) {
         super(context);

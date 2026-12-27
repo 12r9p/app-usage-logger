@@ -10,8 +10,8 @@ import java.util.List;
 // 横棒グラフ（ラベル・値・色）
 public class BarChartView extends View {
     private List<Object[]> rows; // [label, minutes(Double), color(Integer)]
-    private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint textPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.LINEAR_TEXT_FLAG | Paint.SUBPIXEL_TEXT_FLAG);
+    private final Paint textPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.LINEAR_TEXT_FLAG | Paint.SUBPIXEL_TEXT_FLAG);
     private float rowHeight;
 
     public BarChartView(Context context) {

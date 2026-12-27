@@ -10,8 +10,8 @@ import android.view.View;
 public class HourChartView extends View {
     // [hour][category] 分
     private final double[][] minutes = new double[24][5];
-    private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint textPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.LINEAR_TEXT_FLAG | Paint.SUBPIXEL_TEXT_FLAG);
+    private final Paint textPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.LINEAR_TEXT_FLAG | Paint.SUBPIXEL_TEXT_FLAG);
     static final int[] CATEGORY_COLORS = {
             0xFFFF375F, // SNS
             0xFFFF9F0A, // 動画
