@@ -368,20 +368,35 @@ func flush() -> Int {
     let lines = text.split(separator: "\n").map(String.init).filter { !$0.isEmpty }
     var remaining: [String] = []
     let encoded = calendarId.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? calendarId
+    // 並列送信（同時10件）。上限に当たったら残りを次回へ。
+    let lock = NSLock()
+    var stop = false
+    let group = DispatchGroup()
+    let sema = DispatchSemaphore(value: 10)
     for line in lines {
-        let url = URL(string: "https://www.googleapis.com/calendar/v3/calendars/\(encoded)/events")!
-        let (status, _) = httpJSON(url, method: "POST", body: Data(line.utf8),
-            headers: ["Authorization": "Bearer \(token)", "Content-Type": "application/json"])
-        if status != 200 && status != 409 {
-            remaining.append(line)
-            if status == 403 || status == 429 || status >= 500 {
-                // 上限・障害時は残りを次回へ回し、待機を入れる
-                let index = lines.firstIndex(of: line) ?? lines.count - 1
-                remaining.append(contentsOf: lines.dropFirst(index + 1))
-                break
+        lock.lock(); let shouldStop = stop; lock.unlock()
+        if shouldStop { remaining.append(line); continue }
+        sema.wait()
+        group.enter()
+        DispatchQueue.global(qos: .utility).async {
+            defer { sema.signal(); group.leave() }
+            lock.lock(); let stopped = stop; lock.unlock()
+            if stopped {
+                lock.lock(); remaining.append(line); lock.unlock()
+                return
+            }
+            let url = URL(string: "https://www.googleapis.com/calendar/v3/calendars/\(encoded)/events")!
+            let (status, _) = httpJSON(url, method: "POST", body: Data(line.utf8),
+                headers: ["Authorization": "Bearer \(token)", "Content-Type": "application/json"])
+            if status != 200 && status != 409 {
+                lock.lock()
+                remaining.append(line)
+                if status == 403 || status == 429 || status >= 500 { stop = true }
+                lock.unlock()
             }
         }
     }
+    group.wait()
     let keep = remaining
     try? keep.joined(separator: "\n").appending(keep.isEmpty ? "" : "\n")
         .write(to: queueURL, atomically: true, encoding: .utf8)
