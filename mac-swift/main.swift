@@ -473,6 +473,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             if let closed = segmenter.close(end: Date()) { appendQueue(closed) }
         }
         var sample = takeSample()
+        if sample.app == "loginwindow" || sample.appId == "com.apple.loginwindow" {
+            if let closed = segmenter.close(end: Date(), lockState: "locked") {
+                appendQueue(closed)
+            }
+            return
+        }
         if excludePrivate {
             let markers = ["Private Browsing", "Incognito", "シークレット", "プライベート"]
             if markers.contains(where: { sample.title.contains($0) }) {

@@ -350,6 +350,7 @@ final class Store {
                             if (eq > 0) fields.put(line.substring(0, eq), line.substring(eq + 1));
                         }
                         if ("com.android.systemui".equals(fields.get("app_id"))) continue;
+                        if ("loginwindow".equals(event.optString("summary"))) continue;
                         long start = Instant.parse(event.getJSONObject("start")
                                 .getString("dateTime")).toEpochMilli();
                         long end = Instant.parse(event.getJSONObject("end")

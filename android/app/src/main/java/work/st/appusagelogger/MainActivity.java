@@ -33,6 +33,10 @@ public class MainActivity extends Activity {
     private boolean monthMode = false;
     private int lastDataHash = 0;
     private java.util.List<Object[]> statsSegments;
+    private String statsFilter = "all";
+    private int statsDays = 30;
+    private long statsCacheAt = 0;
+    private int statsCacheDays = 0;
     private PullRefreshScrollView todayScroll;
     private PullRefreshScrollView timelineScroll;
     private android.widget.ProgressBar progressBar;
@@ -95,6 +99,15 @@ public class MainActivity extends Activity {
         drawer = buildDrawer();
         drawer.setVisibility(View.GONE);
         container.addView(drawer);
+        container.setOnTouchListener((v, event) -> {
+            if (drawer.getVisibility() == View.VISIBLE
+                    && event.getActionMasked() == android.view.MotionEvent.ACTION_DOWN
+                    && event.getX() > dp(280)) {
+                closeDrawer();
+                return true;
+            }
+            return false;
+        });
         setContentView(container);
         String crash = Store.prefs(this).getString("last_crash", "");
         if (!crash.isEmpty()) {
@@ -281,29 +294,31 @@ public class MainActivity extends Activity {
                 android.R.color.system_accent1_900, true));
         if (weekMode || monthMode) {
             int days = monthMode ? 30 : 7;
-            double[] daily = new double[days];
+            double[][] daily = new double[days][5];
+            String[] labels = new String[days];
             java.util.Calendar base = java.util.Calendar.getInstance();
             base.set(java.util.Calendar.HOUR_OF_DAY, 0);
             base.set(java.util.Calendar.MINUTE, 0);
             base.set(java.util.Calendar.SECOND, 0);
             base.set(java.util.Calendar.MILLISECOND, 0);
             base.add(java.util.Calendar.DAY_OF_MONTH, dayOffset - (days - 1));
+            java.text.SimpleDateFormat labelFormat =
+                    new java.text.SimpleDateFormat("M/d", java.util.Locale.JAPAN);
+            for (int i = 0; i < days; i++) {
+                java.util.Calendar day = (java.util.Calendar) base.clone();
+                day.add(java.util.Calendar.DAY_OF_MONTH, i);
+                labels[i] = labelFormat.format(day.getTime());
+            }
             for (Object[] segment : segments) {
                 int index = (int) (((Long) segment[0] - base.getTimeInMillis()) / 86400000L);
                 if (index >= 0 && index < days) {
-                    daily[index] += ((Long) segment[1] - (Long) segment[0]) / 60000.0;
+                    daily[index][categoryOf((String) segment[2])] +=
+                            ((Long) segment[1] - (Long) segment[0]) / 60000.0;
                 }
             }
-            java.util.List<Object[]> rows = new java.util.ArrayList<>();
-            int step = monthMode ? 5 : 1;
-            for (int i = 0; i < days; i += step) {
-                double sum = 0;
-                for (int j = i; j < Math.min(i + step, days); j++) sum += daily[j];
-                rows.add(new Object[]{(days - 1 - i) + "日前", sum, 0xFF0A84FF});
-            }
-            BarChartView dailyBars = new BarChartView(this);
-            dailyBars.setRows(rows);
-            hero.addView(dailyBars);
+            DailyChartView dailyChart = new DailyChartView(this);
+            dailyChart.setData(daily, labels);
+            hero.addView(dailyChart);
         } else {
             HourChartView chart = new HourChartView(this);
             chart.setMinutes(hourly);
@@ -369,7 +384,7 @@ public class MainActivity extends Activity {
                 dp(280), FrameLayout.LayoutParams.MATCH_PARENT);
         panel.setLayoutParams(params);
         panel.addView(text("メニュー", 22, android.R.color.system_neutral1_900, true));
-        String[] items = {"今日", "タイムライン", "統計・分析", "検索", "エクスポート", "設定"};
+        String[] items = {"今日", "タイムライン", "統計・分析", "統計の対象", "エクスポート", "設定"};
         int[] targets = {0, 1, 3, 4, 5, 2};
         for (int i = 0; i < items.length; i++) {
             TextView item = text(items[i], 17,
@@ -398,6 +413,17 @@ public class MainActivity extends Activity {
     }
 
     private void fetchStats() {
+        if (statsSegments != null && statsCacheDays == statsDays
+                && System.currentTimeMillis() - statsCacheAt < 600000) {
+            pageStats.removeAllViews();
+            java.util.Calendar cal = java.util.Calendar.getInstance();
+            cal.set(java.util.Calendar.HOUR_OF_DAY, 0);
+            cal.set(java.util.Calendar.MINUTE, 0);
+            cal.set(java.util.Calendar.SECOND, 0);
+            cal.set(java.util.Calendar.MILLISECOND, 0);
+            buildStatsWith(statsSegments, cal.getTimeInMillis());
+            return;
+        }
         java.util.Calendar cal = java.util.Calendar.getInstance();
         cal.set(java.util.Calendar.HOUR_OF_DAY, 0);
         cal.set(java.util.Calendar.MINUTE, 0);
@@ -406,8 +432,10 @@ public class MainActivity extends Activity {
         long today = cal.getTimeInMillis();
         new Thread(() -> {
             java.util.List<Object[]> fetched = Store.calendarSegments(
-                    this, today - 29 * 86400000L, today + 86400000L);
+                    this, today - (statsDays - 1) * 86400000L, today + 86400000L);
             statsSegments = fetched;
+            statsCacheAt = System.currentTimeMillis();
+            statsCacheDays = statsDays;
             runOnUiThread(() -> {
                 pageStats.removeAllViews();
                 buildStatsWith(fetched, today);
@@ -421,8 +449,49 @@ public class MainActivity extends Activity {
                 android.R.color.system_neutral1_600, false));
     }
 
-    private void buildStatsWith(java.util.List<Object[]> segments, long today) {
+    private void buildStatsWith(java.util.List<Object[]> allSegments, long today) {
+        java.util.List<Object[]> segments = new java.util.ArrayList<>();
+        String[] categoryNames = {"SNS", "動画", "仕事・開発", "コミュニケーション", "その他"};
+        for (Object[] segment : allSegments) {
+            if ("all".equals(statsFilter)
+                    || statsFilter.equals(segment[2])
+                    || statsFilter.equals(categoryNames[categoryOf((String) segment[2])])) {
+                segments.add(segment);
+            }
+        }
         pageStats.addView(headerRow("統計・分析"));
+        LinearLayout periodRow = new LinearLayout(this);
+        periodRow.setOrientation(LinearLayout.HORIZONTAL);
+        periodRow.setPadding(0, dp(10), 0, 0);
+        for (int days : new int[]{7, 30, 90}) {
+            TextView chip = new TextView(this);
+            chip.setText(days + "日");
+            chip.setTextSize(13);
+            chip.setPadding(dp(14), dp(7), dp(14), dp(7));
+            GradientDrawable bg = new GradientDrawable();
+            bg.setCornerRadius(dp(18));
+            boolean active = statsDays == days;
+            bg.setColor(color(active ? android.R.color.system_accent1_600
+                    : android.R.color.system_neutral1_100));
+            chip.setBackground(bg);
+            chip.setTextColor(active ? Color.WHITE
+                    : color(android.R.color.system_neutral1_900));
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT);
+            params.rightMargin = dp(8);
+            chip.setLayoutParams(params);
+            chip.setOnClickListener(v -> {
+                statsDays = days;
+                fetchStats();
+            });
+            periodRow.addView(chip);
+        }
+        TextView filterLabel = text("all".equals(statsFilter) ? "すべて" : statsFilter,
+                14, android.R.color.system_neutral1_600, false);
+        filterLabel.setPadding(dp(6), dp(7), 0, 0);
+        periodRow.addView(filterLabel);
+        pageStats.addView(periodRow);
         long thisWeek = 0;
         long lastWeek = 0;
         java.util.Map<String, Long> thisApps = new java.util.HashMap<>();
@@ -443,18 +512,18 @@ public class MainActivity extends Activity {
             }
         }
         LinearLayout cardLayout = card(android.R.color.system_accent1_100);
-        cardLayout.addView(text("直近7日間", 14,
+        cardLayout.addView(text("7日", 14,
                 android.R.color.system_accent1_900, false));
         cardLayout.addView(text(formatDuration(thisWeek), 36,
                 android.R.color.system_accent1_900, true));
         long diff = thisWeek - lastWeek;
-        String diffText = lastWeek == 0 ? "前週の記録なし"
-                : "前週比 " + (diff >= 0 ? "+" : "−") + formatDuration(Math.abs(diff))
-                        + "（" + String.format(java.util.Locale.JAPAN, "%+.0f%%",
-                                diff * 100.0 / lastWeek) + "）";
+        String diffText = lastWeek == 0 ? "−"
+                : (diff >= 0 ? "▲ +" : "▼ −") + formatDuration(Math.abs(diff))
+                        + "  " + String.format(java.util.Locale.JAPAN, "%+.0f%%",
+                                diff * 100.0 / lastWeek);
         cardLayout.addView(text(diffText, 16,
                 android.R.color.system_accent1_900, false));
-        cardLayout.addView(text("1日平均 " + formatDuration(thisWeek / 7), 15,
+        cardLayout.addView(text("÷7  " + formatDuration(thisWeek / 7), 15,
                 android.R.color.system_accent1_900, false));
         pageStats.addView(cardLayout);
         String[] names = {"SNS", "動画", "仕事・開発", "コミュニケーション", "その他"};
@@ -553,6 +622,41 @@ public class MainActivity extends Activity {
         pageStats.addView(focusCard);
         // デバイス同時使用・乗り換え
         pageStats.addView(deviceAnalysisCard(segments));
+        java.util.Map<String, Long> byDevice = new java.util.HashMap<>();
+        java.util.Map<String, Long> byFocus = new java.util.HashMap<>();
+        for (Object[] segment : segments) {
+            long duration = (Long) segment[1] - (Long) segment[0];
+            byDevice.merge(segment.length > 3 ? (String) segment[3] : "android",
+                    duration, Long::sum);
+            if (segment.length > 4 && !((String) segment[4]).isEmpty()) {
+                byFocus.merge((String) segment[4], duration, Long::sum);
+            }
+        }
+        LinearLayout deviceCard = card(android.R.color.system_neutral1_100);
+        deviceCard.addView(text("デバイス", 18,
+                android.R.color.system_neutral1_900, true));
+        java.util.List<Object[]> deviceRows = new java.util.ArrayList<>();
+        int deviceColorIndex = 0;
+        for (java.util.Map.Entry<String, Long> entry : byDevice.entrySet()) {
+            deviceRows.add(new Object[]{entry.getKey(), entry.getValue() / 60000.0,
+                    BatteryChartView.DEVICE_COLORS[deviceColorIndex++ % 4]});
+        }
+        BarChartView deviceBars = new BarChartView(this);
+        deviceBars.setRows(deviceRows);
+        deviceCard.addView(deviceBars);
+        pageStats.addView(deviceCard);
+        LinearLayout focusModeCard = card(android.R.color.system_neutral1_100);
+        focusModeCard.addView(text("集中モード", 18,
+                android.R.color.system_neutral1_900, true));
+        java.util.List<Object[]> focusModeRows = new java.util.ArrayList<>();
+        for (java.util.Map.Entry<String, Long> entry : byFocus.entrySet()) {
+            focusModeRows.add(new Object[]{entry.getKey(),
+                    entry.getValue() / 60000.0, 0xFFBF5AF2});
+        }
+        BarChartView focusModeBars = new BarChartView(this);
+        focusModeBars.setRows(focusModeRows);
+        focusModeCard.addView(focusModeBars);
+        pageStats.addView(focusModeCard);
     }
 
     private LinearLayout deviceAnalysisCard(java.util.List<Object[]> segments) {
@@ -585,39 +689,22 @@ public class MainActivity extends Activity {
     }
 
     private void showSearchDialog() {
-        EditText input = new EditText(this);
-        input.setHint("アプリ名・ドメイン");
-        input.setTextColor(color(android.R.color.system_neutral1_900));
+        java.util.Set<String> apps = new java.util.TreeSet<>();
+        if (statsSegments != null) {
+            for (Object[] segment : statsSegments) apps.add((String) segment[2]);
+        }
+        java.util.List<String> options = new java.util.ArrayList<>();
+        options.add("すべて");
+        options.addAll(java.util.Arrays.asList(
+                "SNS", "動画", "仕事・開発", "コミュニケーション", "その他"));
+        options.addAll(apps);
         new android.app.AlertDialog.Builder(this)
-                .setTitle("過去を検索（90日）")
-                .setView(input)
-                .setPositiveButton("検索", (dialog, which) -> {
-                    String query = input.getText().toString().trim().toLowerCase();
-                    new Thread(() -> {
-                        long now = System.currentTimeMillis();
-                        java.util.List<Object[]> fetched = Store.calendarSegments(
-                                this, now - 90L * 86400000L, now);
-                        long total = 0;
-                        int count = 0;
-                        for (Object[] segment : fetched) {
-                            String app = ((String) segment[2]).toLowerCase();
-                            String domain = segment.length > 7
-                                    ? ((String) segment[7]).toLowerCase() : "";
-                            if (app.contains(query) || domain.contains(query)) {
-                                total += (Long) segment[1] - (Long) segment[0];
-                                count++;
-                            }
-                        }
-                        long totalMs = total;
-                        int resultCount = count;
-                        runOnUiThread(() -> new android.app.AlertDialog.Builder(this)
-                                .setTitle("検索結果")
-                                .setMessage(query + ": " + formatDuration(totalMs)
-                                        + "（" + resultCount + " 件）")
-                                .setPositiveButton("閉じる", null).show());
-                    }).start();
+                .setTitle("統計の対象")
+                .setItems(options.toArray(new String[0]), (dialog, which) -> {
+                    statsFilter = which == 0 ? "all" : options.get(which);
+                    fetchStats();
+                    showPage(3);
                 })
-                .setNegativeButton("キャンセル", null)
                 .show();
     }
 
@@ -954,12 +1041,15 @@ public class MainActivity extends Activity {
                 + (lastBattery.isEmpty() ? "記録なし" : lastBattery), 15,
                 android.R.color.system_neutral1_900, false));
         java.util.List<float[]> points = new java.util.ArrayList<>();
-        long rangeStart = Long.MAX_VALUE;
-        long rangeEnd = Long.MIN_VALUE;
-        for (Object[] segment : segments) {
-            rangeStart = Math.min(rangeStart, (Long) segment[0]);
-            rangeEnd = Math.max(rangeEnd, (Long) segment[1]);
-        }
+        java.util.Calendar rangeCal = java.util.Calendar.getInstance();
+        rangeCal.set(java.util.Calendar.HOUR_OF_DAY, 0);
+        rangeCal.set(java.util.Calendar.MINUTE, 0);
+        rangeCal.set(java.util.Calendar.SECOND, 0);
+        rangeCal.set(java.util.Calendar.MILLISECOND, 0);
+        rangeCal.add(java.util.Calendar.DAY_OF_MONTH,
+                dayOffset - (monthMode ? 29 : weekMode ? 6 : 0));
+        long rangeStart = rangeCal.getTimeInMillis();
+        long rangeEnd = rangeStart + (monthMode ? 30 : weekMode ? 7 : 1) * 86400000L;
         for (Object[] segment : segments) {
             if (segment.length > 5 && !((String) segment[5]).isEmpty()) {
                 try {
@@ -1027,8 +1117,7 @@ public class MainActivity extends Activity {
     }
 
     private void buildTimeline() {
-        pageTimeline.addView(text("タイムライン", 28,
-                android.R.color.system_neutral1_900, true));
+        pageTimeline.addView(headerRow("タイムライン"));
         Button flush = pillButton("今すぐ送信", true);
         flush.setOnClickListener(v -> {
             flush.setEnabled(false);
@@ -1132,7 +1221,7 @@ public class MainActivity extends Activity {
     }
 
     private void buildSettings() {
-        pageSettings.addView(text("設定", 28,
+        pageSettings.addView(headerRow("設定")); pageSettings.addView(text("", 1,
                 android.R.color.system_neutral1_900, true));
         SharedPreferences prefs = Store.prefs(this);
         LinearLayout cardLayout = card(android.R.color.system_neutral1_100);
