@@ -758,6 +758,7 @@ func renameIOSDevices() -> Int {
     ]
     var updated = 0
     for (old, new) in mapping {
+        print("\(old) -> \(new) を更新中")
         var pageToken = ""
         repeat {
             var urlString = "https://www.googleapis.com/calendar/v3/calendars/\(encoded)/events"
@@ -786,7 +787,10 @@ func renameIOSDevices() -> Int {
                 let (patchStatus, _) = httpJSON(patchURL, method: "PATCH", body: body,
                     headers: ["Authorization": "Bearer \(token)",
                               "Content-Type": "application/json"])
-                if patchStatus == 200 { updated += 1 }
+                if patchStatus == 200 {
+                    updated += 1
+                    if updated % 50 == 0 { print("更新中: \(updated) 件") }
+                }
                 if patchStatus == 403 || patchStatus == 429 { return updated }
             }
         } while !pageToken.isEmpty
