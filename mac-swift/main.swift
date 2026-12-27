@@ -389,6 +389,99 @@ func flush() -> Int {
 }
 
 
+
+// MARK: - iOSスクリーンタイム取り込み
+// iPhoneとMacで「デバイス間で共有」がオンなら、iPhoneの使用区間が
+// MacのknowledgeC.dbへ同期される。15分ごとに取り込んでキューへ積む。
+// フルディスクアクセス権限が必要。
+func importIOS() -> Int {
+    let dbPath = home.appendingPathComponent(
+        "Library/Application Support/Knowledge/knowledgeC.db").path
+    guard FileManager.default.fileExists(atPath: dbPath) else { return 0 }
+    let stateURL = dataDir.appendingPathComponent("ios-import-state.json")
+    var lastEnd = 0.0
+    if let data = try? Data(contentsOf: stateURL),
+       let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
+        lastEnd = obj["last_end"] as? Double ?? 0
+    }
+    // ライブDBをコピーして読む
+    let tmpDir = FileManager.default.temporaryDirectory
+        .appendingPathComponent("aul-ios-\(ProcessInfo.processInfo.processIdentifier)")
+    try? FileManager.default.createDirectory(at: tmpDir, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: tmpDir) }
+    let copied = tmpDir.appendingPathComponent("knowledgeC.db")
+    do {
+        try FileManager.default.copyItem(atPath: dbPath, toPath: copied.path)
+        for suffix in ["-wal", "-shm"] {
+            if FileManager.default.fileExists(atPath: dbPath + suffix) {
+                try? FileManager.default.copyItem(
+                    atPath: dbPath + suffix, toPath: copied.path + suffix)
+            }
+        }
+    } catch {
+        NSLog("ios import: copy failed (full disk access?) \(error)")
+        return 0
+    }
+    let cocoaSince = lastEnd - 978307200
+    let query = """
+    SELECT o.ZVALUESTRING, o.ZSTARTDATE, o.ZENDDATE
+    FROM ZOBJECT o LEFT JOIN ZSOURCE s ON o.ZSOURCE = s.Z_PK
+    WHERE o.ZSTREAMNAME IN ('/app/usage', '/app/inFocus')
+      AND o.ZENDDATE > \(cocoaSince)
+      AND s.ZDEVICEID IS NOT NULL
+    ORDER BY o.ZSTARTDATE;
+    """
+    let process = Process()
+    process.executableURL = URL(fileURLWithPath: "/usr/bin/sqlite3")
+    process.arguments = ["-readonly", "-separator", "\t", copied.path, query]
+    let pipe = Pipe()
+    process.standardOutput = pipe
+    process.standardError = Pipe()
+    do { try process.run() } catch { return 0 }
+    let output = pipe.fileHandleForReading.readDataToEndOfFile()
+    process.waitUntilExit()
+    guard process.terminationStatus == 0,
+          let text = String(data: output, encoding: .utf8) else { return 0 }
+    let iso = ISO8601DateFormatter()
+    var count = 0
+    var maxEnd = lastEnd
+    for line in text.split(separator: "\n") {
+        let parts = line.split(separator: "\t", omittingEmptySubsequences: false)
+        guard parts.count >= 3,
+              let startCocoa = Double(parts[1]),
+              let endCocoa = Double(parts[2]),
+              endCocoa > startCocoa else { continue }
+        let app = String(parts[0])
+        if app.isEmpty { continue }
+        let start = startCocoa + 978307200
+        let end = endCocoa + 978307200
+        maxEnd = max(maxEnd, end)
+        let sid = sha256Hex("iphone|\(app)|\(Int(start))|\(Int(end))")
+        let desc = [
+            "device=iphone", "app=\(app)", "app_id=\(app)",
+            "source=ios-knowledgec", "segment_id=\(sid)",
+        ].joined(separator: "\n")
+        appendQueue([
+            "summary": app,
+            "description": desc,
+            "start": ["dateTime": iso.string(from: Date(timeIntervalSince1970: start))],
+            "end": ["dateTime": iso.string(from: Date(timeIntervalSince1970: end))],
+            "extendedProperties": ["private": [
+                "device": "iphone", "app_id": app,
+                "source": "ios-knowledgec", "segment_id": sid]],
+        ])
+        count += 1
+    }
+    if maxEnd > lastEnd {
+        try? FileManager.default.createDirectory(at: dataDir, withIntermediateDirectories: true)
+        if let data = try? JSONSerialization.data(
+            withJSONObject: ["last_end": maxEnd]) {
+            try? data.write(to: stateURL)
+        }
+    }
+    return count
+}
+
 // MARK: - メニューバー
 
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
@@ -396,6 +489,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var segmenter: Segmenter!
     var timer: Timer?
     var lastFlush = Date()
+    var lastIOSImport = Date(timeIntervalSince1970: 0)
     var isFlushing = false
     let defaults = UserDefaults.standard
 
@@ -468,6 +562,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     func tick() {
+        if Date().timeIntervalSince(lastIOSImport) >= 900 {
+            lastIOSImport = Date()
+            DispatchQueue.global(qos: .utility).async { importIOS() }
+        }
         if paused { return }
         if let cur = segmenter.current, Date().timeIntervalSince(cur.start) >= 300 {
             if let closed = segmenter.close(end: Date()) { appendQueue(closed) }
@@ -516,6 +614,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(.separator())
         menu.addItem(item(paused ? "記録を再開" : "記録を一時停止", #selector(togglePause)))
         menu.addItem(item("今すぐ送信", #selector(flushNow)))
+        menu.addItem(item("iOS分を取り込む", #selector(importIOSNow)))
         menu.addItem(.separator())
         let autostart = item("ログイン時に自動起動", #selector(toggleAutostart))
         autostart.state = SMAppService.mainApp.status == .enabled ? .on : .off
@@ -551,6 +650,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc func flushNow() { flushAsync() }
+
+    @objc func importIOSNow() {
+        DispatchQueue.global(qos: .utility).async { [weak self] in
+            importIOS()
+            DispatchQueue.main.async { self?.flushAsync() }
+        }
+    }
 
     func flushAsync() {
         if isFlushing { return }
