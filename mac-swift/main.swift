@@ -424,7 +424,7 @@ func importIOS() -> Int {
     }
     let cocoaSince = lastEnd - 978307200
     let query = """
-    SELECT o.ZVALUESTRING, o.ZSTARTDATE, o.ZENDDATE
+    SELECT o.ZVALUESTRING, o.ZSTARTDATE, o.ZENDDATE, s.ZDEVICEMODEL
     FROM ZOBJECT o LEFT JOIN ZSOURCE s ON o.ZSOURCE = s.Z_PK
     WHERE o.ZSTREAMNAME IN ('/app/usage', '/app/inFocus')
       AND o.ZENDDATE > \(cocoaSince)
@@ -453,12 +453,15 @@ func importIOS() -> Int {
               endCocoa > startCocoa else { continue }
         let app = String(parts[0])
         if app.isEmpty { continue }
+        let model = parts.count > 3 ? String(parts[3]).lowercased() : ""
+        let device = model.contains("ipad") ? "ipad"
+            : model.contains("watch") ? "apple-watch" : "iphone"
         let start = startCocoa + 978307200
         let end = endCocoa + 978307200
         maxEnd = max(maxEnd, end)
-        let sid = sha256Hex("iphone|\(app)|\(Int(start))|\(Int(end))")
+        let sid = sha256Hex("\(device)|\(app)|\(Int(start))|\(Int(end))")
         let desc = [
-            "device=iphone", "app=\(app)", "app_id=\(app)",
+            "device=\(device)", "app=\(app)", "app_id=\(app)",
             "source=ios-knowledgec", "segment_id=\(sid)",
         ].joined(separator: "\n")
         appendQueue([
@@ -467,7 +470,7 @@ func importIOS() -> Int {
             "start": ["dateTime": iso.string(from: Date(timeIntervalSince1970: start))],
             "end": ["dateTime": iso.string(from: Date(timeIntervalSince1970: end))],
             "extendedProperties": ["private": [
-                "device": "iphone", "app_id": app,
+                "device": device, "app_id": app,
                 "source": "ios-knowledgec", "segment_id": sid]],
         ])
         count += 1
