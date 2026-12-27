@@ -1720,12 +1720,6 @@ public class MainActivity extends Activity {
                 ? calendarSegments : Store.todaySegments(this);
         java.util.List<Object[]> filtered = new java.util.ArrayList<>();
         for (Object[] segment : source) {
-            // Web版と集計条件を揃える: 無操作2分以上を除く
-            if (segment.length > 9) {
-                try {
-                    if (Double.parseDouble((String) segment[9]) >= 120) continue;
-                } catch (NumberFormatException ignored) { }
-            }
             String appName = ((String) segment[2]).toLowerCase();
             if (appName.contains("gboard") || appName.contains("asus launcher")
                     || appName.equals("設定") || appName.contains("system settings")
