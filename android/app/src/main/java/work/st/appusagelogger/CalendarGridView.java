@@ -57,7 +57,7 @@ public class CalendarGridView extends View {
                         float density = getResources().getDisplayMetrics().density;
                         float focalY = detector.getFocusY();
                         float hourAtFocal = (scrollY + focalY) / (hourHeightDp * density);
-                        hourHeightDp = Math.max(6f, Math.min(1440f,
+                        hourHeightDp = Math.max(6f, Math.min(11520f,
                                 hourHeightDp * (float) Math.pow(detector.getScaleFactor(), 1.6)));
                         scrollY = hourAtFocal * hourHeightDp * density - focalY;
                         float contentHeight = 24 * hourHeightDp * density;
@@ -172,7 +172,7 @@ public class CalendarGridView extends View {
                     float focalY = (event.getY(0) + event.getY(1)) / 2f;
                     float hourAtFocal = (pinchStartScrollY + pinchFocalY)
                             / (pinchStartHourHeight * density3);
-                    hourHeightDp = Math.max(6f, Math.min(1440f,
+                    hourHeightDp = Math.max(6f, Math.min(11520f,
                             pinchStartHourHeight * distance / pinchStartDistance));
                     scrollY = hourAtFocal * hourHeightDp * density3 - focalY;
                     float pinchContentHeight = 24 * hourHeightDp * density3;
@@ -261,13 +261,13 @@ public class CalendarGridView extends View {
             int lane = Math.max(0, deviceOrder.indexOf(deviceName));
             int lanes = Math.max(1, deviceOrder.size());
             float laneWidth = columnWidth / lanes;
-            float left = labelWidth + dayIndex * columnWidth + lane * laneWidth + 2;
+            float left = labelWidth + dayIndex * columnWidth + lane * laneWidth;
             float top = startHour * hourHeight - scrollY;
             float height = Math.max(durationHours * hourHeight, 1 * density);
             if (top + height < 0 || top > getHeight()) continue;
             paint.setColor(HourChartView.CATEGORY_COLORS[
                     Categories.categoryOf((String) segment[2])]);
-            paint.setAlpha(210);
+            paint.setAlpha(255);
             boolean contPrev = false, contNext = false;
             for (Object[] other : segments) {
                 if (other == segment) continue;
@@ -279,7 +279,7 @@ public class CalendarGridView extends View {
             }
             float r = Math.min(6 * density, Math.min(height / 2, (laneWidth - 4) / 2));
             android.graphics.Path path = new android.graphics.Path();
-            float right = left + laneWidth - 4;
+            float right = left + laneWidth;
             float bottom = top + height;
             path.moveTo(left + (contPrev ? 0 : r), top);
             path.lineTo(right - (contPrev ? 0 : r), top);
