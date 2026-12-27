@@ -32,6 +32,7 @@ public class MainActivity extends Activity {
     private String selectedDevice = "all";
     private int dayOffset = 0;
     private int currentPage = 0;
+    private android.view.View detailOverlay;
     private float swipeStartX;
     private float swipeStartY;
     private boolean weekMode = false;
@@ -221,6 +222,30 @@ public class MainActivity extends Activity {
                 rebuildPages();
             });
         }).start();
+    }
+
+    @Override public void onBackPressed() {
+        if (detailOverlay != null) {
+            android.view.View overlay = detailOverlay;
+            detailOverlay = null;
+            overlay.animate().translationX(overlay.getWidth()).setDuration(220)
+                    .withEndAction(() -> {
+                        if (overlay.getParent() != null) {
+                            ((android.view.ViewGroup) overlay.getParent())
+                                    .removeView(overlay);
+                        }
+                    }).start();
+            return;
+        }
+        if (drawer != null && drawer.getVisibility() == View.VISIBLE) {
+            closeDrawer();
+            return;
+        }
+        if (currentPage != 0) {
+            showPage(0);
+            return;
+        }
+        super.onBackPressed();
     }
 
     @Override public boolean dispatchTouchEvent(android.view.MotionEvent event) {
@@ -1171,8 +1196,15 @@ public class MainActivity extends Activity {
         overlay.addView(scroll, new android.widget.FrameLayout.LayoutParams(
                 android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
                 android.widget.FrameLayout.LayoutParams.MATCH_PARENT));
-        TextView close = text("← 戻る", 15,
-                android.R.color.system_accent1_900, true);
+        TextView close = text("←", 22,
+                android.R.color.system_neutral1_900, true);
+        close.setGravity(Gravity.CENTER);
+        close.setLayoutParams(new LinearLayout.LayoutParams(dp(48), dp(48)));
+        GradientDrawable closeBg = new GradientDrawable();
+        closeBg.setShape(GradientDrawable.OVAL);
+        closeBg.setColor(color(android.R.color.system_neutral1_100));
+        close.setBackground(closeBg);
+        close.setContentDescription("戻る");
         close.setOnClickListener(v -> {
             overlay.animate().translationX(overlay.getWidth()).setDuration(220)
                     .withEndAction(() -> {
@@ -1180,6 +1212,7 @@ public class MainActivity extends Activity {
                             ((android.view.ViewGroup) overlay.getParent())
                                     .removeView(overlay);
                         }
+                        if (detailOverlay == overlay) detailOverlay = null;
                     }).start();
         });
         panel.addView(close);
@@ -1252,6 +1285,7 @@ public class MainActivity extends Activity {
         }
         android.view.ViewGroup rootLayout =
                 (android.view.ViewGroup) getWindow().getDecorView();
+        detailOverlay = overlay;
         rootLayout.addView(overlay);
         overlay.post(() -> {
             overlay.setTranslationX(overlay.getWidth());
