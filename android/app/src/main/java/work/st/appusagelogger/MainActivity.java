@@ -1141,8 +1141,8 @@ public class MainActivity extends Activity {
         overlay.addView(panel);
         overlay.setOnClickListener(v -> close.callOnClick());
         panel.setOnClickListener(v -> { });
-        android.widget.FrameLayout rootLayout =
-                (android.widget.FrameLayout) findViewById(android.R.id.content);
+        android.view.ViewGroup rootLayout =
+                (android.view.ViewGroup) getWindow().getDecorView();
         rootLayout.addView(overlay);
         panel.post(() -> {
             panel.setTranslationX(panel.getWidth());
