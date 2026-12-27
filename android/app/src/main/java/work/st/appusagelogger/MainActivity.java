@@ -1041,11 +1041,58 @@ public class MainActivity extends Activity {
                 .limit(6)
                 .forEach(e -> message.append(e.getKey()).append("  ")
                         .append(formatDuration(e.getValue())).append("\n"));
-        new android.app.AlertDialog.Builder(this)
-                .setTitle(app)
-                .setMessage(message.toString())
-                .setPositiveButton("閉じる", null)
-                .show();
+        // 右からスライドインする詳細画面
+        android.widget.FrameLayout overlay = new android.widget.FrameLayout(this);
+        overlay.setBackgroundColor(0x66000000);
+        LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(dp(20), dp(24), dp(20), dp(24));
+        panel.setBackgroundColor(color(android.R.color.system_neutral1_50));
+        android.widget.FrameLayout.LayoutParams panelParams =
+                new android.widget.FrameLayout.LayoutParams(
+                        (int) (getResources().getDisplayMetrics().widthPixels * 0.88),
+                        android.widget.FrameLayout.LayoutParams.MATCH_PARENT);
+        panelParams.gravity = Gravity.END;
+        panel.setLayoutParams(panelParams);
+        TextView close = text("← 戻る", 15,
+                android.R.color.system_accent1_900, true);
+        close.setOnClickListener(v -> {
+            panel.animate().translationX(panel.getWidth()).setDuration(220)
+                    .withEndAction(() -> {
+                        if (overlay.getParent() != null) {
+                            ((android.view.ViewGroup) overlay.getParent())
+                                    .removeView(overlay);
+                        }
+                    }).start();
+        });
+        panel.addView(close);
+        panel.addView(text(app, 24, android.R.color.system_neutral1_900, true));
+        panel.addView(text("合計 " + formatDuration(total)
+                + "　よく使う時間帯 " + peakHour + "時台", 15,
+                android.R.color.system_neutral1_900, false));
+        java.util.List<Object[]> hourRows = new java.util.ArrayList<>();
+        for (int h = 0; h < 24; h++) {
+            hourRows.add(new Object[]{h + "時", (long) (hourly[h] * 60000)});
+        }
+        BarChartView hourBars = new BarChartView(this);
+        hourBars.setRows(hourRows);
+        panel.addView(hourBars);
+        if (!message.toString().isEmpty()) {
+            panel.addView(text(message.toString(), 14,
+                    android.R.color.system_neutral1_900, false));
+        }
+        overlay.addView(panel);
+        overlay.setOnClickListener(v -> close.callOnClick());
+        panel.setOnClickListener(v -> { });
+        android.widget.FrameLayout rootLayout =
+                (android.widget.FrameLayout) findViewById(android.R.id.content);
+        rootLayout.addView(overlay);
+        panel.post(() -> {
+            panel.setTranslationX(panel.getWidth());
+            panel.animate().translationX(0).setDuration(260)
+                    .setInterpolator(new android.view.animation.DecelerateInterpolator())
+                    .start();
+        });
     }
 
     private int calendarDays = 1;

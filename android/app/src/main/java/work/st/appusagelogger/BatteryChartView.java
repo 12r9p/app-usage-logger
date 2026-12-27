@@ -46,11 +46,11 @@ public class BatteryChartView extends View {
         super.onDraw(canvas);
         float width = getWidth();
         float height = getHeight();
-        float leftPad = 28 * getResources().getDisplayMetrics().density;
+        float leftPad = 4 * getResources().getDisplayMetrics().density;
         for (int pct : new int[]{0, 50, 100}) {
             float y = height - (height * pct / 100f);
             canvas.drawLine(leftPad, y, width, y, gridPaint);
-            canvas.drawText(String.valueOf(pct), 0, y + 4, textPaint);
+            canvas.drawText(pct + "%", leftPad + 4, Math.max(y - 4, 12), textPaint);
         }
         if (series != null && !series.isEmpty()) {
             int index = 0;
