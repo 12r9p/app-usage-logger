@@ -47,6 +47,12 @@ public class MainActivity extends Activity {
         card.setColor(getColor(android.R.color.system_accent1_50));
         status.setBackground(card);
         layout.addView(status);
+        if (android.os.Build.VERSION.SDK_INT >= 33
+                && checkSelfPermission("android.permission.POST_NOTIFICATIONS")
+                        != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 1);
+        }
+        layout.addView(summaryCard(accent, onSurface));
         clientId = field(layout, "client_id", prefs.getString("client_id", ""));
         clientSecret = field(layout, "client_secret", prefs.getString("client_secret", ""));
         refreshToken = field(layout, "refresh_token", prefs.getString("refresh_token", ""));
@@ -113,6 +119,96 @@ public class MainActivity extends Activity {
         scroll.addView(layout);
         setContentView(scroll);
         refreshStatus();
+    }
+
+    private LinearLayout summaryCard(int accent, int onSurface) {
+        float density = getResources().getDisplayMetrics().density;
+        LinearLayout cardLayout = new LinearLayout(this);
+        cardLayout.setOrientation(LinearLayout.VERTICAL);
+        int pad = (int) (20 * density);
+        cardLayout.setPadding(pad, pad, pad, pad);
+        GradientDrawable bg = new GradientDrawable();
+        bg.setCornerRadius(28 * density);
+        bg.setColor(getColor(android.R.color.system_neutral1_100));
+        cardLayout.setBackground(bg);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        params.topMargin = (int) (12 * density);
+        cardLayout.setLayoutParams(params);
+
+        java.util.List<Object[]> segments = Store.todaySegments(this);
+        double[] hourly = new double[24];
+        java.util.Map<String, Long> byApp = new java.util.HashMap<>();
+        long totalMs = 0;
+        for (Object[] segment : segments) {
+            long start = (Long) segment[0];
+            long end = (Long) segment[1];
+            totalMs += end - start;
+            byApp.merge((String) segment[2], end - start, Long::sum);
+            java.util.Calendar cal = java.util.Calendar.getInstance();
+            cal.setTimeInMillis(start);
+            hourly[cal.get(java.util.Calendar.HOUR_OF_DAY)] += (end - start) / 60000.0;
+        }
+        TextView heading = new TextView(this);
+        heading.setText("今日の使用時間");
+        heading.setTextSize(14);
+        heading.setTextColor(getColor(android.R.color.system_neutral1_600));
+        cardLayout.addView(heading);
+        TextView total = new TextView(this);
+        total.setText(formatDuration(totalMs));
+        total.setTextSize(34);
+        total.setTextColor(onSurface);
+        cardLayout.addView(total);
+        HourChartView chart = new HourChartView(this);
+        chart.setMinutes(hourly);
+        chart.setLayoutParams(new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, (int) (120 * density)));
+        cardLayout.addView(chart);
+        java.util.List<java.util.Map.Entry<String, Long>> ranking =
+                new java.util.ArrayList<>(byApp.entrySet());
+        ranking.sort((a, b) -> Long.compare(b.getValue(), a.getValue()));
+        StringBuilder rankingText = new StringBuilder();
+        for (int i = 0; i < Math.min(5, ranking.size()); i++) {
+            rankingText.append(ranking.get(i).getKey()).append("  ")
+                    .append(formatDuration(ranking.get(i).getValue())).append("\n");
+        }
+        TextView rankingView = new TextView(this);
+        rankingView.setText(rankingText.toString().trim());
+        rankingView.setTextSize(15);
+        rankingView.setTextColor(onSurface);
+        cardLayout.addView(rankingView);
+        TextView timelineHeading = new TextView(this);
+        timelineHeading.setText("タイムライン");
+        timelineHeading.setTextSize(14);
+        timelineHeading.setTextColor(getColor(android.R.color.system_neutral1_600));
+        timelineHeading.setPadding(0, (int) (16 * density), 0, (int) (8 * density));
+        cardLayout.addView(timelineHeading);
+        java.text.SimpleDateFormat timeFormat =
+                new java.text.SimpleDateFormat("HH:mm", java.util.Locale.JAPAN);
+        StringBuilder timeline = new StringBuilder();
+        for (int i = segments.size() - 1; i >= 0 && i >= segments.size() - 30; i--) {
+            Object[] segment = segments.get(i);
+            timeline.append(timeFormat.format(new java.util.Date((Long) segment[0])))
+                    .append("–")
+                    .append(timeFormat.format(new java.util.Date((Long) segment[1])))
+                    .append("  ").append(segment[2])
+                    .append("  ").append(formatDuration((Long) segment[1] - (Long) segment[0]))
+                    .append("\n");
+        }
+        TextView timelineView = new TextView(this);
+        timelineView.setText(segments.isEmpty()
+                ? "まだ記録がありません" : timeline.toString().trim());
+        timelineView.setTextSize(14);
+        timelineView.setTextColor(onSurface);
+        cardLayout.addView(timelineView);
+        return cardLayout;
+    }
+
+    private String formatDuration(long ms) {
+        long minutes = ms / 60000;
+        if (minutes < 60) return minutes + "分";
+        return (minutes / 60) + "時間" + (minutes % 60) + "分";
     }
 
     private void googleLogin() {

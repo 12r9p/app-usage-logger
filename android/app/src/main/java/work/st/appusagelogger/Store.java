@@ -246,6 +246,42 @@ final class Store {
         } catch (Exception ignored) {}
     }
 
+    // 今日の区間（履歴＋未送信キュー）: [開始ms, 終了ms, アプリ名]
+    static java.util.List<Object[]> todaySegments(Context context) {
+        java.util.List<Object[]> result = new java.util.ArrayList<>();
+        java.util.Calendar cal = java.util.Calendar.getInstance();
+        cal.set(java.util.Calendar.HOUR_OF_DAY, 0);
+        cal.set(java.util.Calendar.MINUTE, 0);
+        cal.set(java.util.Calendar.SECOND, 0);
+        cal.set(java.util.Calendar.MILLISECOND, 0);
+        long dayStart = cal.getTimeInMillis();
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        for (String name : new String[]{"history.jsonl", "queue.jsonl"}) {
+            File file = new File(context.getFilesDir(), name);
+            if (!file.exists()) continue;
+            try (BufferedReader reader = new BufferedReader(
+                    new InputStreamReader(new FileInputStream(file), StandardCharsets.UTF_8))) {
+                String line;
+                while ((line = reader.readLine()) != null) {
+                    try {
+                        JSONObject event = new JSONObject(line);
+                        String id = event.optString("segment_id");
+                        if (!seen.add(id)) continue;
+                        long start = Instant.parse(event.getJSONObject("start")
+                                .getString("dateTime")).toEpochMilli();
+                        long end = Instant.parse(event.getJSONObject("end")
+                                .getString("dateTime")).toEpochMilli();
+                        if (end <= dayStart || start == 0) continue;
+                        result.add(new Object[]{Math.max(start, dayStart), end,
+                                event.optString("summary", "?")});
+                    } catch (Exception ignored) {}
+                }
+            } catch (IOException ignored) {}
+        }
+        result.sort((a, b) -> Long.compare((Long) a[0], (Long) b[0]));
+        return result;
+    }
+
     static String lastFlushResult(Context context) {
         return prefs(context).getString("last_flush_result", "未送信");
     }

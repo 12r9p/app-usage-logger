@@ -56,7 +56,31 @@ public class UsageAccessibilityService extends AccessibilityService {
         }
     };
 
+    private void showOngoingNotification(String text) {
+        try {
+            android.app.NotificationManager manager =
+                    (android.app.NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+            if (android.os.Build.VERSION.SDK_INT >= 26) {
+                manager.createNotificationChannel(new android.app.NotificationChannel(
+                        "ongoing", "記録中", android.app.NotificationManager.IMPORTANCE_LOW));
+            }
+            android.app.PendingIntent intent = android.app.PendingIntent.getActivity(
+                    this, 0, new Intent(this, MainActivity.class),
+                    android.app.PendingIntent.FLAG_IMMUTABLE);
+            android.app.Notification notification =
+                    new android.app.Notification.Builder(this, "ongoing")
+                            .setSmallIcon(android.R.drawable.presence_online)
+                            .setContentTitle("App Usage Logger 記録中")
+                            .setContentText(text)
+                            .setOngoing(true)
+                            .setContentIntent(intent)
+                            .build();
+            manager.notify(2, notification);
+        } catch (Exception ignored) {}
+    }
+
     @Override protected void onServiceConnected() {
+        showOngoingNotification("前面アプリを記録しています");
         registerReceiver(screenReceiver, new IntentFilter(Intent.ACTION_SCREEN_OFF));
         scheduler = Executors.newSingleThreadScheduledExecutor();
         scheduler.scheduleWithFixedDelay(() -> {
