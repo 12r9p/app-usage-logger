@@ -35,6 +35,7 @@ public class MainActivity extends Activity {
     private java.util.List<Object[]> statsSegments;
     private PullRefreshScrollView todayScroll;
     private PullRefreshScrollView timelineScroll;
+    private android.widget.ProgressBar progressBar;
 
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -82,6 +83,11 @@ public class MainActivity extends Activity {
         pages.addView(timelineScroll);
         pages.addView(scrollOf(pageSettings));
         pages.addView(scrollOf(pageStats));
+        progressBar = new android.widget.ProgressBar(this, null,
+                android.R.attr.progressBarStyleHorizontal);
+        progressBar.setIndeterminate(true);
+        progressBar.setVisibility(View.GONE);
+        root.addView(progressBar);
         root.addView(pages);
         root.addView(bottomNav());
         FrameLayout container = new FrameLayout(this);
@@ -112,7 +118,7 @@ public class MainActivity extends Activity {
     private LinearLayout page() {
         LinearLayout layout = new LinearLayout(this);
         layout.setOrientation(LinearLayout.VERTICAL);
-        layout.setPadding(dp(20), dp(24), dp(20), dp(24));
+        layout.setPadding(dp(16), dp(16), dp(16), dp(16));
         layout.setBackgroundColor(color(android.R.color.system_neutral1_50));
         return layout;
     }
@@ -125,6 +131,9 @@ public class MainActivity extends Activity {
     }
 
     private void fetchCalendar() {
+        if (progressBar != null) {
+            runOnUiThread(() -> progressBar.setVisibility(View.VISIBLE));
+        }
         java.util.Calendar cal = java.util.Calendar.getInstance();
         cal.set(java.util.Calendar.HOUR_OF_DAY, 0);
         cal.set(java.util.Calendar.MINUTE, 0);
@@ -140,7 +149,10 @@ public class MainActivity extends Activity {
             if (hash == lastDataHash && calendarSegments != null) return;
             lastDataHash = hash;
             calendarSegments = fetched;
-            runOnUiThread(this::rebuildPages);
+            runOnUiThread(() -> {
+                if (progressBar != null) progressBar.setVisibility(View.GONE);
+                rebuildPages();
+            });
         }).start();
     }
 
@@ -232,15 +244,15 @@ public class MainActivity extends Activity {
     private LinearLayout card(int colorId) {
         LinearLayout layout = new LinearLayout(this);
         layout.setOrientation(LinearLayout.VERTICAL);
-        layout.setPadding(dp(22), dp(22), dp(22), dp(22));
+        layout.setPadding(dp(16), dp(16), dp(16), dp(16));
         GradientDrawable bg = new GradientDrawable();
-        bg.setCornerRadius(dp(32));
+        bg.setCornerRadius(dp(24));
         bg.setColor(color(colorId));
         layout.setBackground(bg);
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT);
-        params.topMargin = dp(16);
+        params.topMargin = dp(12);
         layout.setLayoutParams(params);
         return layout;
     }
@@ -265,16 +277,43 @@ public class MainActivity extends Activity {
         }
         LinearLayout hero = card(android.R.color.system_accent1_100);
         hero.addView(text(monthMode ? "30日間の合計" : weekMode ? "7日間の合計" : "今日の合計", 14, android.R.color.system_accent1_900, false));
-        hero.addView(text(formatDuration(totalMs), 44,
+        hero.addView(text(formatDuration(totalMs), 36,
                 android.R.color.system_accent1_900, true));
-        HourChartView chart = new HourChartView(this);
-        chart.setMinutes(hourly);
-        chart.setLayoutParams(new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(140)));
-        hero.addView(chart);
-        chart.setScaleY(0f);
-        chart.setPivotY(dp(140));
-        chart.animate().scaleY(1f).setDuration(500).start();
+        if (weekMode || monthMode) {
+            int days = monthMode ? 30 : 7;
+            double[] daily = new double[days];
+            java.util.Calendar base = java.util.Calendar.getInstance();
+            base.set(java.util.Calendar.HOUR_OF_DAY, 0);
+            base.set(java.util.Calendar.MINUTE, 0);
+            base.set(java.util.Calendar.SECOND, 0);
+            base.set(java.util.Calendar.MILLISECOND, 0);
+            base.add(java.util.Calendar.DAY_OF_MONTH, dayOffset - (days - 1));
+            for (Object[] segment : segments) {
+                int index = (int) (((Long) segment[0] - base.getTimeInMillis()) / 86400000L);
+                if (index >= 0 && index < days) {
+                    daily[index] += ((Long) segment[1] - (Long) segment[0]) / 60000.0;
+                }
+            }
+            java.util.List<Object[]> rows = new java.util.ArrayList<>();
+            int step = monthMode ? 5 : 1;
+            for (int i = 0; i < days; i += step) {
+                double sum = 0;
+                for (int j = i; j < Math.min(i + step, days); j++) sum += daily[j];
+                rows.add(new Object[]{(days - 1 - i) + "日前", sum, 0xFF0A84FF});
+            }
+            BarChartView dailyBars = new BarChartView(this);
+            dailyBars.setRows(rows);
+            hero.addView(dailyBars);
+        } else {
+            HourChartView chart = new HourChartView(this);
+            chart.setMinutes(hourly);
+            chart.setLayoutParams(new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, dp(140)));
+            hero.addView(chart);
+            chart.setScaleY(0f);
+            chart.setPivotY(dp(140));
+            chart.animate().scaleY(1f).setDuration(500).start();
+        }
         pageToday.addView(hero);
 
         LinearLayout rankingCard = card(android.R.color.system_neutral1_100);
@@ -289,7 +328,7 @@ public class MainActivity extends Activity {
                     ranking.get(i).getValue(), max));
         }
         if (ranking.isEmpty()) {
-            rankingCard.addView(text("まだ記録がありません", 15,
+            rankingCard.addView(text("0分", 15,
                     android.R.color.system_neutral1_600, false));
         }
         pageToday.addView(rankingCard);
@@ -315,7 +354,7 @@ public class MainActivity extends Activity {
                     .start();
         });
         row.addView(burger);
-        TextView heading = text(title, 28, android.R.color.system_neutral1_900, true);
+        TextView heading = text(title, 24, android.R.color.system_neutral1_900, true);
         heading.setPadding(dp(8), 0, 0, 0);
         row.addView(heading);
         return row;
@@ -788,6 +827,10 @@ public class MainActivity extends Activity {
         android.widget.HorizontalScrollView scroll =
                 new android.widget.HorizontalScrollView(this);
         scroll.setHorizontalScrollBarEnabled(false);
+        scroll.setOnTouchListener((v, event) -> {
+            v.getParent().requestDisallowInterceptTouchEvent(true);
+            return false;
+        });
         scroll.addView(row);
         return scroll;
     }
@@ -1008,7 +1051,7 @@ public class MainActivity extends Activity {
                 new java.text.SimpleDateFormat("HH:mm", java.util.Locale.JAPAN);
         LinearLayout cardLayout = card(android.R.color.system_neutral1_100);
         if (segments.isEmpty()) {
-            cardLayout.addView(text("まだ記録がありません", 15,
+            cardLayout.addView(text("0分", 15,
                     android.R.color.system_neutral1_600, false));
         }
         for (int i = segments.size() - 1; i >= 0 && i >= segments.size() - 50; i--) {
@@ -1033,10 +1076,19 @@ public class MainActivity extends Activity {
             label.setLayoutParams(new LinearLayout.LayoutParams(0,
                     LinearLayout.LayoutParams.WRAP_CONTENT, 1));
             row.addView(label);
-            row.addView(text(formatDuration((Long) segment[1] - (Long) segment[0])
-                            + (calendarSegments != null ? "  送信済み" : "  未送信"),
+            row.addView(text(formatDuration((Long) segment[1] - (Long) segment[0]),
                     13, android.R.color.system_neutral1_600, false));
             cardLayout.addView(row);
+        }
+        if (calendarSegments == null && Store.queueCount(this) > 0) {
+            View boundary = new View(this);
+            boundary.setBackgroundColor(0xFFFF9F0A);
+            LinearLayout.LayoutParams boundaryParams = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, dp(3));
+            boundaryParams.topMargin = dp(8);
+            boundaryParams.bottomMargin = dp(8);
+            boundary.setLayoutParams(boundaryParams);
+            cardLayout.addView(boundary, 0);
         }
         pageTimeline.addView(cardLayout);
     }
