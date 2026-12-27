@@ -643,12 +643,12 @@ public class MainActivity extends Activity {
         cardLayout.addView(text("÷7  " + formatDuration(thisWeek / 7), 15,
                 android.R.color.system_accent1_900, false));
         pageStats.addView(cardLayout);
-        String[] names = {"SNS", "動画", "仕事・開発", "コミュニケーション", "その他"};
+        String[] names = {"SNS", "動画", "AI", "仕事・開発", "コミュニケーション", "その他"};
         LinearLayout catCard = card(android.R.color.system_neutral1_100);
         catCard.addView(text("カテゴリ ▲▼", 16,
                 android.R.color.system_neutral1_900, true));
         java.util.List<Object[]> catDiffRows = new java.util.ArrayList<>();
-        for (int i = 0; i < 5; i++) {
+        for (int i = 0; i < 6; i++) {
             long d = thisCat[i] - lastCat[i];
             catDiffRows.add(new Object[]{names[i], d / 60000.0,
                     HourChartView.CATEGORY_COLORS[i],
@@ -685,7 +685,7 @@ public class MainActivity extends Activity {
         catGraph.addView(text("カテゴリ別グラフ（直近7日）", 18,
                 android.R.color.system_neutral1_900, true));
         java.util.List<Object[]> catRows = new java.util.ArrayList<>();
-        for (int i = 0; i < 5; i++) {
+        for (int i = 0; i < 6; i++) {
             catRows.add(new Object[]{names[i], thisCat[i] / 60000.0,
                     HourChartView.CATEGORY_COLORS[i]});
         }
@@ -1649,7 +1649,7 @@ public class MainActivity extends Activity {
     }
 
     private LinearLayout categoryCard(java.util.List<Object[]> segments) {
-        String[] names = {"SNS", "動画", "仕事・開発", "コミュニケーション", "その他"};
+        String[] names = {"SNS", "動画", "AI", "仕事・開発", "コミュニケーション", "その他"};
         long[] totals = new long[6];
         for (Object[] segment : segments) {
             totals[categoryOf((String) segment[2])] +=
@@ -1658,7 +1658,7 @@ public class MainActivity extends Activity {
         LinearLayout cardLayout = card(android.R.color.system_neutral1_100);
         cardLayout.addView(text("カテゴリ", 18,
                 android.R.color.system_neutral1_900, true));
-        for (int i = 0; i < 5; i++) {
+        for (int i = 0; i < 6; i++) {
             if (totals[i] == 0) continue;
             LinearLayout row = new LinearLayout(this);
             row.setOrientation(LinearLayout.HORIZONTAL);
