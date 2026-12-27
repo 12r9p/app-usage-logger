@@ -27,6 +27,17 @@ public class CalendarGridView extends View {
     private float pinchStartHourHeight;
     private float pinchStartScrollY;
     private float pinchFocalY;
+    private android.view.VelocityTracker velocityTracker;
+    private float flingVelocity;
+    private final Runnable flingRunnable = new Runnable() {
+        @Override public void run() {
+            if (Math.abs(flingVelocity) < 1f) return;
+            scrollY -= flingVelocity;
+            flingVelocity *= 0.92f;
+            invalidate();
+            postOnAnimation(this);
+        }
+    };
     private java.util.List<String> deviceOrder = new java.util.ArrayList<>();
     private final ScaleGestureDetector scaleDetector;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.LINEAR_TEXT_FLAG | Paint.SUBPIXEL_TEXT_FLAG);
@@ -79,11 +90,17 @@ public class CalendarGridView extends View {
         if (getParent() != null) {
             getParent().requestDisallowInterceptTouchEvent(true);
         }
+        if (velocityTracker == null) {
+            velocityTracker = android.view.VelocityTracker.obtain();
+        }
+        velocityTracker.addMovement(event);
         scaleDetector.onTouchEvent(event);
         float density = getResources().getDisplayMetrics().density;
         float contentHeight = 24 * hourHeightDp * density;
         switch (event.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
+                removeCallbacks(flingRunnable);
+                flingVelocity = 0;
                 lastTouchY = event.getY();
                 downX = event.getX();
                 downY = event.getY();
@@ -97,6 +114,14 @@ public class CalendarGridView extends View {
                 }
                 suppressScrollUntilUp = false;
                 pinching = false;
+                setTranslationX(0);
+                if (velocityTracker != null) {
+                    velocityTracker.computeCurrentVelocity(16);
+                    flingVelocity = velocityTracker.getYVelocity();
+                    velocityTracker.recycle();
+                    velocityTracker = null;
+                    postOnAnimation(flingRunnable);
+                }
                 if (Math.abs(event.getX() - downX) < 12
                         && Math.abs(event.getY() - downY) < 12
                         && onSegmentTap != null && segments != null) {
@@ -163,6 +188,11 @@ public class CalendarGridView extends View {
                     scrollY = Math.max(0, Math.min(scrollY,
                             Math.max(0, contentHeight - getHeight())));
                     invalidate();
+                }
+                if (Math.abs(event.getX() - downX) > 40
+                        && Math.abs(event.getX() - downX)
+                                > Math.abs(event.getY() - downY)) {
+                    setTranslationX((event.getX() - downX) * 0.6f);
                 }
                 lastTouchY = event.getY();
                 break;

@@ -1162,6 +1162,19 @@ public class MainActivity extends Activity {
     private void buildCalendar() {
         pageCalendar.addView(headerRow("カレンダー"));
         {
+            java.util.Calendar labelCal = java.util.Calendar.getInstance();
+            labelCal.add(java.util.Calendar.DAY_OF_MONTH, calendarOffsetDays);
+            String label = (labelCal.get(java.util.Calendar.MONTH) + 1) + "月"
+                    + labelCal.get(java.util.Calendar.DAY_OF_MONTH) + "日";
+            if (calendarDays == 3) label += " 〜 3日間";
+            else if (calendarDays == 7) label += " 〜 7日間";
+            else if (calendarDays == 30) {
+                label = (labelCal.get(java.util.Calendar.MONTH) + 1) + "月";
+            }
+            pageCalendar.addView(text(label, 18,
+                    android.R.color.system_neutral1_900, true));
+        }
+        {
             LinearLayout controls = new LinearLayout(this);
             controls.setOrientation(LinearLayout.HORIZONTAL);
             TextView todayButton = new TextView(this);
