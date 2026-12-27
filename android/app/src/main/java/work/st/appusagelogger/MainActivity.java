@@ -1546,6 +1546,13 @@ public class MainActivity extends Activity {
                     if (Double.parseDouble((String) segment[9]) >= 120) continue;
                 } catch (NumberFormatException ignored) { }
             }
+            String appName = ((String) segment[2]).toLowerCase();
+            if (appName.contains("gboard") || appName.contains("asus launcher")
+                    || appName.equals("設定") || appName.contains("system settings")
+                    || appName.equals("finder") || appName.contains("switchbar")
+                    || appName.contains("パッケージ")
+                    || appName.contains("ユーザー補助")
+                    || appName.contains("アクセス権限")) continue;
             String device = segment.length > 3 ? (String) segment[3] : "android";
             if ("all".equals(selectedDevice) || selectedDevice.equals(device)) {
                 filtered.add(segment);
