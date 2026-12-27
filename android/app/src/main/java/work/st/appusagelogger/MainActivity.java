@@ -57,9 +57,11 @@ public class MainActivity extends Activity {
         pageToday = page();
         pageTimeline = page();
         pageSettings = page();
+        pageStats = page();
         pages.addView(scrollOf(pageToday));
         pages.addView(scrollOf(pageTimeline));
         pages.addView(scrollOf(pageSettings));
+        pages.addView(scrollOf(pageStats));
         root.addView(pages);
         root.addView(bottomNav());
         FrameLayout container = new FrameLayout(this);
