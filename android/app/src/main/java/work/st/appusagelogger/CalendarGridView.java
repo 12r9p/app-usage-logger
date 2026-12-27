@@ -41,8 +41,8 @@ public class CalendarGridView extends View {
                         float density = getResources().getDisplayMetrics().density;
                         float focalY = detector.getFocusY();
                         float hourAtFocal = (scrollY + focalY) / (hourHeightDp * density);
-                        hourHeightDp = Math.max(10f, Math.min(360f,
-                                hourHeightDp * detector.getScaleFactor()));
+                        hourHeightDp = Math.max(10f, Math.min(720f,
+                                hourHeightDp * (float) Math.pow(detector.getScaleFactor(), 1.6)));
                         scrollY = hourAtFocal * hourHeightDp * density - focalY;
                         float contentHeight = 24 * hourHeightDp * density;
                         scrollY = Math.max(0, Math.min(scrollY,
@@ -65,7 +65,9 @@ public class CalendarGridView extends View {
             }
         }
         java.util.Collections.sort(deviceOrder);
+        requestLayout();
         invalidate();
+        postInvalidateOnAnimation();
     }
 
     @Override public boolean onTouchEvent(MotionEvent event) {
