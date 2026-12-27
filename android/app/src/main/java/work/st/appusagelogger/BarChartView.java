@@ -40,13 +40,16 @@ public class BarChartView extends View {
         }
         double max = 1;
         for (Object[] row : rows) max = Math.max(max, Math.abs((Double) row[1]));
-        float labelWidth = getWidth() * 0.30f;
         float density = getResources().getDisplayMetrics().density;
+        float labelWidth = getWidth() * 0.30f;
         for (int i = 0; i < rows.size(); i++) {
             Object[] row = rows.get(i);
             float top = i * rowHeight;
             String label = (String) row[0];
-            if (label.length() > 14) label = label.substring(0, 14) + "…";
+            while (label.length() > 1
+                    && textPaint.measureText(label) > labelWidth - 4 * density) {
+                label = label.substring(0, label.length() - 1);
+            }
             canvas.drawText(label, 0, top + rowHeight * 0.62f, textPaint);
             float barMax = getWidth() - labelWidth - 52 * density;
             float barWidth = (float) (barMax * Math.abs((Double) row[1]) / max);

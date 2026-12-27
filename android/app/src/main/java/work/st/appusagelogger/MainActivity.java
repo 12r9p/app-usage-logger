@@ -37,6 +37,9 @@ public class MainActivity extends Activity {
     private int statsDays = 30;
     private long statsCacheAt = 0;
     private int statsCacheDays = 0;
+    private String statsDevice = "all";
+    private long statsFromMs = 0;
+    private long statsToMs = 0;
     private PullRefreshScrollView todayScroll;
     private PullRefreshScrollView timelineScroll;
     private android.widget.ProgressBar progressBar;
@@ -432,7 +435,8 @@ public class MainActivity extends Activity {
         long today = cal.getTimeInMillis();
         new Thread(() -> {
             java.util.List<Object[]> fetched = Store.calendarSegments(
-                    this, today - (statsDays - 1) * 86400000L, today + 86400000L);
+                    statsFromMs > 0 ? statsFromMs : today - (statsDays - 1) * 86400000L,
+                    statsToMs > 0 ? statsToMs : today + 86400000L);
             statsSegments = fetched;
             statsCacheAt = System.currentTimeMillis();
             statsCacheDays = statsDays;
@@ -453,9 +457,12 @@ public class MainActivity extends Activity {
         java.util.List<Object[]> segments = new java.util.ArrayList<>();
         String[] categoryNames = {"SNS", "動画", "仕事・開発", "コミュニケーション", "その他"};
         for (Object[] segment : allSegments) {
-            if ("all".equals(statsFilter)
+            boolean filterOk = "all".equals(statsFilter)
                     || statsFilter.equals(segment[2])
-                    || statsFilter.equals(categoryNames[categoryOf((String) segment[2])])) {
+                    || statsFilter.equals(categoryNames[categoryOf((String) segment[2])]);
+            boolean deviceOk = "all".equals(statsDevice)
+                    || statsDevice.equals(segment.length > 3 ? segment[3] : "android");
+            if (filterOk && deviceOk) {
                 segments.add(segment);
             }
         }
@@ -463,7 +470,7 @@ public class MainActivity extends Activity {
         LinearLayout periodRow = new LinearLayout(this);
         periodRow.setOrientation(LinearLayout.HORIZONTAL);
         periodRow.setPadding(0, dp(10), 0, 0);
-        for (int days : new int[]{7, 30, 90}) {
+        for (int days : new int[]{7, 30, 90, 180, 365}) {
             TextView chip = new TextView(this);
             chip.setText(days + "日");
             chip.setTextSize(11.0f);
@@ -483,6 +490,9 @@ public class MainActivity extends Activity {
             chip.setLayoutParams(params);
             chip.setOnClickListener(v -> {
                 statsDays = days;
+                statsFromMs = 0;
+                statsToMs = 0;
+                statsCacheDays = 0;
                 fetchStats();
             });
             periodRow.addView(chip);
@@ -518,7 +528,47 @@ public class MainActivity extends Activity {
         exportParams.leftMargin = dp(8);
         exportButton.setLayoutParams(exportParams);
         periodRow.addView(exportButton);
-        pageStats.addView(periodRow);
+        TextView deviceButton = new TextView(this);
+        deviceButton.setText("デバイス ▾");
+        deviceButton.setTextSize(11.0f);
+        deviceButton.setPadding(dp(12), dp(7), dp(12), dp(7));
+        GradientDrawable deviceBg = new GradientDrawable();
+        deviceBg.setCornerRadius(dp(18));
+        deviceBg.setColor(color(android.R.color.system_neutral1_100));
+        deviceButton.setBackground(deviceBg);
+        deviceButton.setTextColor(color(android.R.color.system_neutral1_900));
+        deviceButton.setOnClickListener(v -> showDeviceSheet());
+        LinearLayout.LayoutParams deviceParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        deviceParams.leftMargin = dp(8);
+        deviceButton.setLayoutParams(deviceParams);
+        periodRow.addView(deviceButton);
+        TextView rangeButton = new TextView(this);
+        rangeButton.setText("期間 ▾");
+        rangeButton.setTextSize(11.0f);
+        rangeButton.setPadding(dp(12), dp(7), dp(12), dp(7));
+        GradientDrawable rangeBg = new GradientDrawable();
+        rangeBg.setCornerRadius(dp(18));
+        rangeBg.setColor(color(android.R.color.system_neutral1_100));
+        rangeButton.setBackground(rangeBg);
+        rangeButton.setTextColor(color(android.R.color.system_neutral1_900));
+        rangeButton.setOnClickListener(v -> showRangeSheet());
+        LinearLayout.LayoutParams rangeParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        rangeParams.leftMargin = dp(8);
+        rangeButton.setLayoutParams(rangeParams);
+        periodRow.addView(rangeButton);
+        android.widget.HorizontalScrollView periodScroll =
+                new android.widget.HorizontalScrollView(this);
+        periodScroll.setHorizontalScrollBarEnabled(false);
+        periodScroll.setOnTouchListener((v, event) -> {
+            v.getParent().requestDisallowInterceptTouchEvent(true);
+            return false;
+        });
+        periodScroll.addView(periodRow);
+        pageStats.addView(periodScroll);
         long thisWeek = 0;
         long lastWeek = 0;
         java.util.Map<String, Long> thisApps = new java.util.HashMap<>();
@@ -723,6 +773,139 @@ public class MainActivity extends Activity {
         return cardLayout;
     }
 
+    // Material 3 モーダルボトムシート風の選択UI
+    private void showBottomSheet(String title, java.util.List<String> options,
+            String selected, java.util.function.Consumer<String> onSelect) {
+        android.app.Dialog dialog = new android.app.Dialog(this);
+        LinearLayout sheet = new LinearLayout(this);
+        sheet.setOrientation(LinearLayout.VERTICAL);
+        sheet.setPadding(dp(20), dp(12), dp(20), dp(24));
+        GradientDrawable bg = new GradientDrawable();
+        bg.setCornerRadii(new float[]{dp(28), dp(28), dp(28), dp(28), 0, 0, 0, 0});
+        bg.setColor(color(android.R.color.system_neutral1_50));
+        sheet.setBackground(bg);
+        View handle = new View(this);
+        GradientDrawable handleBg = new GradientDrawable();
+        handleBg.setCornerRadius(dp(2));
+        handleBg.setColor(color(android.R.color.system_neutral1_300));
+        handle.setBackground(handleBg);
+        LinearLayout.LayoutParams handleParams = new LinearLayout.LayoutParams(dp(36), dp(4));
+        handleParams.gravity = Gravity.CENTER_HORIZONTAL;
+        handleParams.bottomMargin = dp(14);
+        handle.setLayoutParams(handleParams);
+        sheet.addView(handle);
+        sheet.addView(text(title, 18, android.R.color.system_neutral1_900, true));
+        ScrollView optionScroll = new ScrollView(this);
+        LinearLayout optionList = new LinearLayout(this);
+        optionList.setOrientation(LinearLayout.VERTICAL);
+        for (String option : options) {
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setPadding(dp(12), dp(13), dp(12), dp(13));
+            if (option.equals(selected)) {
+                GradientDrawable rowBg = new GradientDrawable();
+                rowBg.setCornerRadius(dp(16));
+                rowBg.setColor(color(android.R.color.system_accent1_100));
+                row.setBackground(rowBg);
+            }
+            TextView label = text(option, 15,
+                    android.R.color.system_neutral1_900, option.equals(selected));
+            label.setLayoutParams(new LinearLayout.LayoutParams(0,
+                    LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+            row.addView(label);
+            if (option.equals(selected)) {
+                row.addView(text("✓", 16, android.R.color.system_accent1_900, true));
+            }
+            row.setOnClickListener(v -> {
+                dialog.dismiss();
+                onSelect.accept(option);
+            });
+            optionList.addView(row);
+        }
+        optionScroll.addView(optionList);
+        optionScroll.setLayoutParams(new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(420)));
+        sheet.addView(optionScroll);
+        dialog.setContentView(sheet);
+        android.view.Window window = dialog.getWindow();
+        if (window != null) {
+            window.setLayout(android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                    android.view.ViewGroup.LayoutParams.WRAP_CONTENT);
+            window.setGravity(Gravity.BOTTOM);
+            window.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(
+                    android.graphics.Color.TRANSPARENT));
+        }
+        dialog.show();
+        sheet.setTranslationY(dp(300));
+        sheet.animate().translationY(0).setDuration(260)
+                .setInterpolator(new android.view.animation.DecelerateInterpolator())
+                .start();
+    }
+
+    private void showDeviceSheet() {
+        java.util.Set<String> devices = new java.util.TreeSet<>();
+        if (statsSegments != null) {
+            for (Object[] segment : statsSegments) {
+                if (segment.length > 3) devices.add((String) segment[3]);
+            }
+        }
+        java.util.List<String> options = new java.util.ArrayList<>();
+        options.add("すべて");
+        options.addAll(devices);
+        showBottomSheet("デバイス", options,
+                "all".equals(statsDevice) ? "すべて" : statsDevice, selected -> {
+                    statsDevice = "すべて".equals(selected) ? "all" : selected;
+                    pageStats.removeAllViews();
+                    java.util.Calendar cal = java.util.Calendar.getInstance();
+                    cal.set(java.util.Calendar.HOUR_OF_DAY, 0);
+                    cal.set(java.util.Calendar.MINUTE, 0);
+                    cal.set(java.util.Calendar.SECOND, 0);
+                    cal.set(java.util.Calendar.MILLISECOND, 0);
+                    if (statsSegments != null) {
+                        buildStatsWith(statsSegments, cal.getTimeInMillis());
+                    }
+                });
+    }
+
+    private void showRangeSheet() {
+        java.util.List<String> options = java.util.Arrays.asList(
+                "7日", "30日", "90日", "半年", "1年", "日付を指定");
+        showBottomSheet("期間", options, statsDays + "日", selected -> {
+            if ("日付を指定".equals(selected)) {
+                pickDateRange();
+                return;
+            }
+            statsDays = "半年".equals(selected) ? 180
+                    : "1年".equals(selected) ? 365
+                    : Integer.parseInt(selected.replace("日", ""));
+            statsFromMs = 0;
+            statsToMs = 0;
+            statsCacheDays = 0;
+            fetchStats();
+        });
+    }
+
+    private void pickDateRange() {
+        java.util.Calendar now = java.util.Calendar.getInstance();
+        new android.app.DatePickerDialog(this, (view, year, month, day) -> {
+            java.util.Calendar from = java.util.Calendar.getInstance();
+            from.set(year, month, day, 0, 0, 0);
+            from.set(java.util.Calendar.MILLISECOND, 0);
+            new android.app.DatePickerDialog(this, (view2, year2, month2, day2) -> {
+                java.util.Calendar to = java.util.Calendar.getInstance();
+                to.set(year2, month2, day2, 0, 0, 0);
+                to.set(java.util.Calendar.MILLISECOND, 0);
+                statsFromMs = from.getTimeInMillis();
+                statsToMs = to.getTimeInMillis() + 86400000L;
+                statsCacheDays = 0;
+                fetchStats();
+            }, now.get(java.util.Calendar.YEAR), now.get(java.util.Calendar.MONTH),
+                    now.get(java.util.Calendar.DAY_OF_MONTH)).show();
+        }, now.get(java.util.Calendar.YEAR), now.get(java.util.Calendar.MONTH),
+                now.get(java.util.Calendar.DAY_OF_MONTH)).show();
+    }
+
     private void showSearchDialog() {
         java.util.Set<String> apps = new java.util.TreeSet<>();
         if (statsSegments != null) {
@@ -733,14 +916,22 @@ public class MainActivity extends Activity {
         options.addAll(java.util.Arrays.asList(
                 "SNS", "動画", "仕事・開発", "コミュニケーション", "その他"));
         options.addAll(apps);
-        new android.app.AlertDialog.Builder(this)
-                .setTitle("統計の対象")
-                .setItems(options.toArray(new String[0]), (dialog, which) -> {
-                    statsFilter = which == 0 ? "all" : options.get(which);
-                    fetchStats();
+        showBottomSheet("統計の対象", options,
+                "all".equals(statsFilter) ? "すべて" : statsFilter, selected -> {
+                    statsFilter = "すべて".equals(selected) ? "all" : selected;
+                    pageStats.removeAllViews();
+                    java.util.Calendar cal = java.util.Calendar.getInstance();
+                    cal.set(java.util.Calendar.HOUR_OF_DAY, 0);
+                    cal.set(java.util.Calendar.MINUTE, 0);
+                    cal.set(java.util.Calendar.SECOND, 0);
+                    cal.set(java.util.Calendar.MILLISECOND, 0);
+                    if (statsSegments != null) {
+                        buildStatsWith(statsSegments, cal.getTimeInMillis());
+                    } else {
+                        fetchStats();
+                    }
                     showPage(3);
-                })
-                .show();
+                });
     }
 
     private void showExportDialog() {
