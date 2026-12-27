@@ -744,8 +744,13 @@ case "ios-check":
     WHERE o.ZSTREAMNAME IN ('/app/usage', '/app/inFocus')
       AND s.ZDEVICEID IS NOT NULL
     GROUP BY s.ZDEVICEID;
-    SELECT '--- ZSOURCE columns ---';
-    SELECT name FROM pragma_table_info('ZSOURCE');
+    SELECT '--- streams ---';
+    SELECT ZSTREAMNAME, COUNT(*) FROM ZOBJECT
+    WHERE ZSTREAMNAME LIKE '%app%' OR ZSTREAMNAME LIKE '%usage%'
+    GROUP BY ZSTREAMNAME;
+    SELECT '--- sources ---';
+    SELECT DISTINCT ZDEVICEID, ZBUNDLEID FROM ZSOURCE
+    WHERE ZDEVICEID IS NOT NULL LIMIT 20;
     """
     let process = Process()
     process.executableURL = URL(fileURLWithPath: "/usr/bin/sqlite3")
