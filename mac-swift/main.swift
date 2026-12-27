@@ -875,7 +875,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             appendQueue(closed)
         }
         let queued = queueCount()
-        if queued >= 50 || Date().timeIntervalSince(lastFlush) >= 300 {
+        if queued >= 20 || (queued > 0 && Date().timeIntervalSince(lastFlush) >= 60) {
             flushAsync()
         }
     }
