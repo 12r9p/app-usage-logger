@@ -113,7 +113,7 @@ public class MainActivity extends Activity {
         if (!crash.isEmpty()) {
             TextView crashView = new TextView(this);
             crashView.setText("前回のクラッシュ:\n" + crash);
-            crashView.setTextSize(11);
+            crashView.setTextSize(9.3f);
             pageToday.addView(crashView);
             Store.prefs(this).edit().remove("last_crash").apply();
         }
@@ -126,7 +126,7 @@ public class MainActivity extends Activity {
     }
 
     private int color(int id) { return getColor(id); }
-    private int dp(float value) { return (int) (value * density); }
+    private int dp(float value) { return (int) (value * density * 0.85f); }
 
     private LinearLayout page() {
         LinearLayout layout = new LinearLayout(this);
@@ -176,7 +176,7 @@ public class MainActivity extends Activity {
         if (!crash.isEmpty()) {
             TextView crashView = new TextView(this);
             crashView.setText("前回のクラッシュ:\n" + crash);
-            crashView.setTextSize(11);
+            crashView.setTextSize(9.3f);
             pageToday.addView(crashView);
             Store.prefs(this).edit().remove("last_crash").apply();
         }
@@ -207,7 +207,7 @@ public class MainActivity extends Activity {
         for (int i = 0; i < 3; i++) {
             TextView label = new TextView(this);
             label.setText(labels[i]);
-            label.setTextSize(14);
+            label.setTextSize(11.9f);
             label.setGravity(Gravity.CENTER);
             label.setPadding(0, dp(10), 0, dp(10));
             label.setLayoutParams(new LinearLayout.LayoutParams(0,
@@ -248,7 +248,7 @@ public class MainActivity extends Activity {
     private TextView text(String value, float size, int colorId, boolean bold) {
         TextView view = new TextView(this);
         view.setText(value);
-        view.setTextSize(size * 0.92f);
+        view.setTextSize(size * 0.85f);
         view.setTextColor(color(colorId));
         if (bold) view.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         return view;
@@ -357,7 +357,7 @@ public class MainActivity extends Activity {
         row.setGravity(Gravity.CENTER_VERTICAL);
         TextView burger = new TextView(this);
         burger.setText("☰");
-        burger.setTextSize(22);
+        burger.setTextSize(18.7f);
         burger.setGravity(Gravity.CENTER);
         burger.setTextColor(color(android.R.color.system_neutral1_900));
         burger.setLayoutParams(new LinearLayout.LayoutParams(dp(44), dp(44)));
@@ -466,7 +466,7 @@ public class MainActivity extends Activity {
         for (int days : new int[]{7, 30, 90}) {
             TextView chip = new TextView(this);
             chip.setText(days + "日");
-            chip.setTextSize(13);
+            chip.setTextSize(11.0f);
             chip.setPadding(dp(14), dp(7), dp(14), dp(7));
             GradientDrawable bg = new GradientDrawable();
             bg.setCornerRadius(dp(18));
@@ -493,7 +493,7 @@ public class MainActivity extends Activity {
         periodRow.addView(filterLabel);
         TextView filterButton = new TextView(this);
         filterButton.setText("対象 ▾");
-        filterButton.setTextSize(13);
+        filterButton.setTextSize(11.0f);
         filterButton.setPadding(dp(12), dp(7), dp(12), dp(7));
         GradientDrawable filterBg = new GradientDrawable();
         filterBg.setCornerRadius(dp(18));
@@ -504,7 +504,7 @@ public class MainActivity extends Activity {
         periodRow.addView(filterButton);
         TextView exportButton = new TextView(this);
         exportButton.setText("⇪");
-        exportButton.setTextSize(16);
+        exportButton.setTextSize(13.6f);
         exportButton.setPadding(dp(12), dp(5), dp(12), dp(5));
         GradientDrawable exportBg = new GradientDrawable();
         exportBg.setCornerRadius(dp(18));
@@ -831,7 +831,7 @@ public class MainActivity extends Activity {
             TextView label = new TextView(this);
             label.setText(modes[i]);
             label.setGravity(Gravity.CENTER);
-            label.setTextSize(14);
+            label.setTextSize(11.9f);
             label.setPadding(0, dp(8), 0, dp(8));
             boolean active = i == 2 ? monthMode : i == 1 ? weekMode && !monthMode : !weekMode && !monthMode;
             GradientDrawable bg = new GradientDrawable();
@@ -886,7 +886,7 @@ public class MainActivity extends Activity {
     private TextView navArrow(String glyph) {
         TextView arrow = new TextView(this);
         arrow.setText(glyph);
-        arrow.setTextSize(24);
+        arrow.setTextSize(20.4f);
         arrow.setGravity(Gravity.CENTER);
         arrow.setTextColor(color(android.R.color.system_accent1_900));
         GradientDrawable bg = new GradientDrawable();
@@ -925,7 +925,7 @@ public class MainActivity extends Activity {
         for (String option : options) {
             TextView chip = new TextView(this);
             chip.setText("all".equals(option) ? "すべて" : option);
-            chip.setTextSize(13);
+            chip.setTextSize(11.0f);
             chip.setPadding(dp(14), dp(7), dp(14), dp(7));
             GradientDrawable bg = new GradientDrawable();
             bg.setCornerRadius(dp(18));
@@ -967,7 +967,7 @@ public class MainActivity extends Activity {
         TextView icon = new TextView(this);
         icon.setText(app.isEmpty() ? "?" : app.substring(0, 1));
         icon.setTextColor(Color.WHITE);
-        icon.setTextSize(16);
+        icon.setTextSize(13.6f);
         icon.setGravity(Gravity.CENTER);
         GradientDrawable circle = new GradientDrawable();
         circle.setShape(GradientDrawable.OVAL);
@@ -1248,7 +1248,7 @@ public class MainActivity extends Activity {
         Button button = new Button(this);
         button.setText(label);
         button.setAllCaps(false);
-        button.setTextSize(15);
+        button.setTextSize(12.8f);
         GradientDrawable bg = new GradientDrawable();
         bg.setCornerRadius(dp(28));
         bg.setColor(filled ? color(android.R.color.system_accent1_600)
@@ -1270,7 +1270,7 @@ public class MainActivity extends Activity {
         EditText edit = new EditText(this);
         edit.setText(value);
         edit.setSingleLine(true);
-        edit.setTextSize(15);
+        edit.setTextSize(12.8f);
         edit.setTextColor(color(android.R.color.system_neutral1_900));
         edit.setHintTextColor(color(android.R.color.system_neutral1_600));
         edit.setPadding(dp(16), dp(14), dp(16), dp(14));
