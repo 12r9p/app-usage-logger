@@ -246,6 +246,20 @@ def aggregate(segments, key):
             for k, v in totals.most_common() if v >= 0.5]
 
 
+BROWSER_APPS = {"Safari", "Yab", "Vivaldi", "Google Chrome", "Chrome", "Arc", "Brave", "Edge", "Firefox"}
+
+
+def domain_coverage(segments):
+    """Per-browser minutes with/without a captured domain (data-quality check)."""
+    out = {}
+    for seg in segments:
+        if seg["name"] not in BROWSER_APPS:
+            continue
+        row = out.setdefault(seg["name"], {"with_domain": 0.0, "without_domain": 0.0})
+        row["with_domain" if seg["domain"] else "without_domain"] += seg["minutes"]
+    return {k: {kk: round(vv, 1) for kk, vv in v.items()} for k, v in sorted(out.items())}
+
+
 def build(items, start, end, args):
     segments, excluded = normalize(items, start, end, args.include_system, args.include_titles)
     if getattr(args, "device", None):
@@ -281,6 +295,7 @@ def build(items, start, end, args):
         "by_category": aggregate(segments, "category"),
         "by_device": aggregate(segments, "device"),
         "by_domain": aggregate([s for s in segments if s["domain"]], "domain"),
+        "domain_coverage": domain_coverage(segments),
         "gaps_over_30m": top_gaps(segments, start, min(end, dt.datetime.now(TZ))),
         "timeline": timeline,
     }
