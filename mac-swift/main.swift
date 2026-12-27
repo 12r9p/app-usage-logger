@@ -368,14 +368,14 @@ func flush() -> Int {
     let lines = text.split(separator: "\n").map(String.init).filter { !$0.isEmpty }
     var remaining: [String] = []
     let encoded = calendarId.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? calendarId
-    // 並列送信（同時50件）。上限に当たったら残りを次回へ。
+    // 並列送信（同時10件）。上限に当たったら残りを次回へ。
     let lock = NSLock()
     var stop = false
     let group = DispatchGroup()
-    let sema = DispatchSemaphore(value: 50)
+    let sema = DispatchSemaphore(value: 10)
     for line in lines {
         lock.lock(); let shouldStop = stop; lock.unlock()
-        if shouldStop { remaining.append(line); continue }
+        if shouldStop { lock.lock(); remaining.append(line); lock.unlock(); continue }
         sema.wait()
         group.enter()
         DispatchQueue.global(qos: .utility).async {
@@ -1127,7 +1127,10 @@ case "flush-burst":
         let sent = flush()
         total += sent
         print("送信済み累計: \(total) 件")
-        if sent == 0 { break }
+        if sent == 0 {
+            print("上限のため60秒待機します")
+            Thread.sleep(forTimeInterval: 60)
+        }
     }
 case "flush":
     print("送信済み: \(flush()) 件")
