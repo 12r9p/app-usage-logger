@@ -376,7 +376,11 @@ func flush() -> Int {
         return result
     }
     // 新しい区間を先に送る（start時刻の降順）
-    lines.sort { $0 > $1 }
+    func startKey(_ line: String) -> String {
+        guard let range = line.range(of: "\"dateTime\":\"") else { return "" }
+        return String(line[range.upperBound...].prefix(25))
+    }
+    lines.sort { startKey($0) > startKey($1) }
     var remaining: [String] = []
     let encoded = calendarId.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? calendarId
     // 並列送信（同時10件）。上限に当たったら残りを次回へ。
