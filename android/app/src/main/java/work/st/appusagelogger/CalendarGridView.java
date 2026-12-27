@@ -46,7 +46,7 @@ public class CalendarGridView extends View {
                         float density = getResources().getDisplayMetrics().density;
                         float focalY = detector.getFocusY();
                         float hourAtFocal = (scrollY + focalY) / (hourHeightDp * density);
-                        hourHeightDp = Math.max(10f, Math.min(720f,
+                        hourHeightDp = Math.max(6f, Math.min(1440f,
                                 hourHeightDp * (float) Math.pow(detector.getScaleFactor(), 1.6)));
                         scrollY = hourAtFocal * hourHeightDp * density - focalY;
                         float contentHeight = 24 * hourHeightDp * density;
@@ -147,12 +147,13 @@ public class CalendarGridView extends View {
                     float focalY = (event.getY(0) + event.getY(1)) / 2f;
                     float hourAtFocal = (pinchStartScrollY + pinchFocalY)
                             / (pinchStartHourHeight * density3);
-                    hourHeightDp = Math.max(10f, Math.min(720f,
+                    hourHeightDp = Math.max(6f, Math.min(1440f,
                             pinchStartHourHeight * distance / pinchStartDistance));
                     scrollY = hourAtFocal * hourHeightDp * density3 - focalY;
                     float pinchContentHeight = 24 * hourHeightDp * density3;
-                    scrollY = Math.max(0, Math.min(scrollY,
-                            Math.max(0, pinchContentHeight - getHeight())));
+                    scrollY = Math.max(-12 * hourHeightDp * density3,
+                            Math.min(scrollY, pinchContentHeight - getHeight()
+                                    + 12 * hourHeightDp * density3));
                     invalidate();
                 }
                 if (!scaleDetector.isInProgress() && !pinching
