@@ -131,7 +131,7 @@ public class MainActivity extends Activity {
     private LinearLayout page() {
         LinearLayout layout = new LinearLayout(this);
         layout.setOrientation(LinearLayout.VERTICAL);
-        layout.setPadding(dp(16), dp(16), dp(16), dp(16));
+        layout.setPadding(dp(14), dp(12), dp(14), dp(12));
         layout.setBackgroundColor(color(android.R.color.system_neutral1_50));
         return layout;
     }
@@ -248,7 +248,7 @@ public class MainActivity extends Activity {
     private TextView text(String value, float size, int colorId, boolean bold) {
         TextView view = new TextView(this);
         view.setText(value);
-        view.setTextSize(size);
+        view.setTextSize(size * 0.92f);
         view.setTextColor(color(colorId));
         if (bold) view.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         return view;
@@ -257,7 +257,7 @@ public class MainActivity extends Activity {
     private LinearLayout card(int colorId) {
         LinearLayout layout = new LinearLayout(this);
         layout.setOrientation(LinearLayout.VERTICAL);
-        layout.setPadding(dp(16), dp(16), dp(16), dp(16));
+        layout.setPadding(dp(14), dp(12), dp(14), dp(12));
         GradientDrawable bg = new GradientDrawable();
         bg.setCornerRadius(dp(24));
         bg.setColor(color(colorId));
@@ -384,8 +384,8 @@ public class MainActivity extends Activity {
                 dp(280), FrameLayout.LayoutParams.MATCH_PARENT);
         panel.setLayoutParams(params);
         panel.addView(text("メニュー", 22, android.R.color.system_neutral1_900, true));
-        String[] items = {"今日", "タイムライン", "統計・分析", "統計の対象", "エクスポート", "設定"};
-        int[] targets = {0, 1, 3, 4, 5, 2};
+        String[] items = {"今日", "タイムライン", "統計・分析", "設定"};
+        int[] targets = {0, 1, 3, 2};
         for (int i = 0; i < items.length; i++) {
             TextView item = text(items[i], 17,
                     android.R.color.system_neutral1_900, false);
@@ -491,6 +491,33 @@ public class MainActivity extends Activity {
                 14, android.R.color.system_neutral1_600, false);
         filterLabel.setPadding(dp(6), dp(7), 0, 0);
         periodRow.addView(filterLabel);
+        TextView filterButton = new TextView(this);
+        filterButton.setText("対象 ▾");
+        filterButton.setTextSize(13);
+        filterButton.setPadding(dp(12), dp(7), dp(12), dp(7));
+        GradientDrawable filterBg = new GradientDrawable();
+        filterBg.setCornerRadius(dp(18));
+        filterBg.setColor(color(android.R.color.system_neutral1_100));
+        filterButton.setBackground(filterBg);
+        filterButton.setTextColor(color(android.R.color.system_neutral1_900));
+        filterButton.setOnClickListener(v -> showSearchDialog());
+        periodRow.addView(filterButton);
+        TextView exportButton = new TextView(this);
+        exportButton.setText("⇪");
+        exportButton.setTextSize(16);
+        exportButton.setPadding(dp(12), dp(5), dp(12), dp(5));
+        GradientDrawable exportBg = new GradientDrawable();
+        exportBg.setCornerRadius(dp(18));
+        exportBg.setColor(color(android.R.color.system_neutral1_100));
+        exportButton.setBackground(exportBg);
+        exportButton.setTextColor(color(android.R.color.system_neutral1_900));
+        exportButton.setOnClickListener(v -> showExportDialog());
+        LinearLayout.LayoutParams exportParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        exportParams.leftMargin = dp(8);
+        exportButton.setLayoutParams(exportParams);
+        periodRow.addView(exportButton);
         pageStats.addView(periodRow);
         long thisWeek = 0;
         long lastWeek = 0;
@@ -528,17 +555,21 @@ public class MainActivity extends Activity {
         pageStats.addView(cardLayout);
         String[] names = {"SNS", "動画", "仕事・開発", "コミュニケーション", "その他"};
         LinearLayout catCard = card(android.R.color.system_neutral1_100);
-        catCard.addView(text("カテゴリ別 前週比", 18,
+        catCard.addView(text("カテゴリ ▲▼", 16,
                 android.R.color.system_neutral1_900, true));
+        java.util.List<Object[]> catDiffRows = new java.util.ArrayList<>();
         for (int i = 0; i < 5; i++) {
             long d = thisCat[i] - lastCat[i];
-            catCard.addView(text(names[i] + "  " + formatDuration(thisCat[i])
-                    + "  （" + (d >= 0 ? "+" : "−") + formatDuration(Math.abs(d)) + "）",
-                    15, android.R.color.system_neutral1_900, false));
+            catDiffRows.add(new Object[]{names[i], d / 60000.0,
+                    HourChartView.CATEGORY_COLORS[i],
+                    (d >= 0 ? "+" : "−") + Math.abs(d / 60000) + "分"});
         }
+        BarChartView catDiffBars = new BarChartView(this);
+        catDiffBars.setRows(catDiffRows);
+        catCard.addView(catDiffBars);
         pageStats.addView(catCard);
         LinearLayout appCard = card(android.R.color.system_neutral1_100);
-        appCard.addView(text("増えたアプリ・減ったアプリ", 18,
+        appCard.addView(text("アプリ ▲▼", 16,
                 android.R.color.system_neutral1_900, true));
         java.util.Set<String> apps = new java.util.HashSet<>();
         apps.addAll(thisApps.keySet());
@@ -547,13 +578,17 @@ public class MainActivity extends Activity {
         sorted.sort((a, b) -> Long.compare(
                 Math.abs(thisApps.getOrDefault(b, 0L) - lastApps.getOrDefault(b, 0L)),
                 Math.abs(thisApps.getOrDefault(a, 0L) - lastApps.getOrDefault(a, 0L))));
+        java.util.List<Object[]> appDiffRows = new java.util.ArrayList<>();
         for (int i = 0; i < Math.min(8, sorted.size()); i++) {
             String app = sorted.get(i);
             long d = thisApps.getOrDefault(app, 0L) - lastApps.getOrDefault(app, 0L);
-            appCard.addView(text(app + "  " + (d >= 0 ? "+" : "−")
-                    + formatDuration(Math.abs(d)), 15,
-                    android.R.color.system_neutral1_900, false));
+            appDiffRows.add(new Object[]{app, d / 60000.0,
+                    d >= 0 ? 0xFFFF375F : 0xFF30D158,
+                    (d >= 0 ? "+" : "−") + Math.abs(d / 60000) + "分"});
         }
+        BarChartView appDiffBars = new BarChartView(this);
+        appDiffBars.setRows(appDiffRows);
+        appCard.addView(appDiffBars);
         pageStats.addView(appCard);
         // カテゴリ横棒グラフ
         LinearLayout catGraph = card(android.R.color.system_neutral1_100);
@@ -1195,7 +1230,7 @@ public class MainActivity extends Activity {
         button.setTextColor(filled ? Color.WHITE
                 : color(android.R.color.system_accent1_900));
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(48));
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(44));
         params.topMargin = dp(12);
         button.setLayoutParams(params);
         return button;
