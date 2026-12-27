@@ -357,6 +357,15 @@ final class Store {
                         }
                         if ("com.android.systemui".equals(fields.get("app_id"))) continue;
                         if ("loginwindow".equals(event.optString("summary"))) continue;
+                        String appId = fields.getOrDefault("app_id", "");
+                        if (appId.contains("carousel") || appId.contains("springboard")
+                                || appId.contains("control-center")
+                                || appId.contains("ScreenshotServices")
+                                || appId.contains("LocalAuthentication")
+                                || appId.contains("PosterBoard")
+                                || appId.contains("SharingViewService")
+                                || appId.contains("AuthenticationServicesUI")
+                                || appId.contains("ServicesPaymentAngel")) continue;
                         long start = Instant.parse(event.getJSONObject("start")
                                 .getString("dateTime")).toEpochMilli();
                         long end = Instant.parse(event.getJSONObject("end")

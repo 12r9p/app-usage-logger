@@ -1798,7 +1798,8 @@ public class MainActivity extends Activity {
         head.setOrientation(LinearLayout.HORIZONTAL);
         head.setGravity(Gravity.CENTER_VERTICAL);
         TextView icon = new TextView(this);
-        icon.setText(app.isEmpty() ? "?" : app.substring(0, 1));
+        String shown = displayName(app);
+        icon.setText(shown.isEmpty() ? "?" : shown.substring(0, 1));
         icon.setTextColor(Color.WHITE);
         icon.setTextSize(13.6f);
         icon.setGravity(Gravity.CENTER);
@@ -1808,7 +1809,7 @@ public class MainActivity extends Activity {
         icon.setBackground(circle);
         icon.setLayoutParams(new LinearLayout.LayoutParams(dp(40), dp(40)));
         head.addView(icon);
-        TextView name = text(app, 16, android.R.color.system_neutral1_900, false);
+        TextView name = text(displayName(app), 16, android.R.color.system_neutral1_900, false);
         name.setPadding(dp(12), 0, 0, 0);
         name.setLayoutParams(new LinearLayout.LayoutParams(0,
                 LinearLayout.LayoutParams.WRAP_CONTENT, 1));
@@ -2168,6 +2169,49 @@ public class MainActivity extends Activity {
         cardLayout.addView(dashboard);
         pageSettings.addView(cardLayout);
         pageSettings.addView(statusCard());
+    }
+
+
+    static final java.util.Map<String, String> APP_NAMES = new java.util.HashMap<>();
+    static {
+        String[][] pairs = {
+            {"com.apple.MobileSMS", "メッセージ"}, {"com.apple.mobilecal", "カレンダー"},
+            {"com.apple.Preferences", "設定"}, {"com.google.ios.youtube", "YouTube"},
+            {"com.apple.mobiletimer", "時計"}, {"com.facebook.hatch", "Muse"},
+            {"com.apple.DocumentsApp", "ファイル"}, {"com.apple.Preview", "プレビュー"},
+            {"com.goodnotesapp.x", "GoodNotes"}, {"com.apple.mobilemail", "メール"},
+            {"com.apple.weather", "天気"}, {"com.apple.shortcuts", "ショートカット"},
+            {"com.apple.AppStore", "App Store"}, {"com.apple.reminders", "リマインダー"},
+            {"com.google.Authenticator", "Google Authenticator"},
+            {"com.apple.Passwords", "パスワード"}, {"com.apple.mobilenotes", "メモ"},
+            {"com.apple.findmy", "探す"}, {"com.apple.mobileslideshow", "写真"},
+            {"org.whispersystems.signal", "Signal"}, {"com.automattic.beeper", "Beeper"},
+            {"com.google.gemini", "Gemini"}, {"com.hammerandchisel.discord", "Discord"},
+            {"com.google.Drive", "Google Drive"}, {"com.apple.mobilesafari", "Safari"},
+            {"com.google.Dynamite", "Google Chat"}, {"com.apple.TestFlight", "TestFlight"},
+            {"com.apple.Translate", "翻訳"}, {"com.apple.MobileAddressBook", "連絡先"},
+            {"com.google.photos", "Google Photos"}, {"net.whatsapp.WhatsApp", "WhatsApp"},
+            {"com.amazon.aiv.AIVApp", "Prime Video"}, {"com.apple.mobilephone", "電話"},
+            {"com.apple.facetime", "FaceTime"}, {"com.apple.Health", "ヘルスケア"},
+            {"md.obsidian", "Obsidian"}, {"com.spotify.client", "Spotify"},
+            {"jp.naver.line", "LINE"}, {"com.newchat.hai", "setlog"},
+            {"com.atebits.Tweetie2", "X"}, {"com.burbn.instagram", "Instagram"},
+            {"com.apple.camera", "カメラ"}, {"com.apple.NanoCalendar", "カレンダー"},
+            {"com.apple.NanoSleep.watchkitapp", "睡眠"}, {"com.apple.NanoAlarm", "アラーム"},
+            {"com.apple.weather.watchapp", "天気"}, {"com.starbucks.jp", "スターバックス"},
+            {"jp.pay2.app.ios", "PayPay"}, {"so.oooo.hanmo", "hanmo"},
+        };
+        for (String[] pair : pairs) APP_NAMES.put(pair[0], pair[1]);
+    }
+
+    static String displayName(String app) {
+        String name = APP_NAMES.get(app);
+        if (name != null) return name;
+        if (app.contains(".") && !app.endsWith(".com") && !app.endsWith(".dev")
+                && !app.endsWith(".io") && !app.endsWith(".jp")) {
+            return app.substring(app.lastIndexOf('.') + 1);
+        }
+        return app;
     }
 
     static int categoryOf(String app) {
