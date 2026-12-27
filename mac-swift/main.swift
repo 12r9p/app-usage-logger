@@ -393,6 +393,7 @@ func flush() -> Int {
                 remaining.append(line)
                 if status == 403 || status == 429 || status >= 500 { stop = true }
                 lock.unlock()
+                NSLog("flush error status=%d", status)
             }
         }
     }
