@@ -9,12 +9,13 @@ import android.view.View;
 // 時間帯×カテゴリの積み上げ棒グラフ
 public class HourChartView extends View {
     // [hour][category] 分
-    private final double[][] minutes = new double[24][5];
+    private final double[][] minutes = new double[24][6];
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.LINEAR_TEXT_FLAG | Paint.SUBPIXEL_TEXT_FLAG);
     private final Paint textPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.LINEAR_TEXT_FLAG | Paint.SUBPIXEL_TEXT_FLAG);
     static final int[] CATEGORY_COLORS = {
             0xFFFF375F, // SNS
             0xFFFF9F0A, // 動画
+            0xFFBF5AF2, // AI
             0xFF0A84FF, // 仕事・開発
             0xFF30D158, // コミュニケーション
             0xFF8E8E93  // その他
@@ -54,7 +55,7 @@ public class HourChartView extends View {
         for (int hour = 0; hour < 24; hour++) {
             float left = hour * slot + (slot - barWidth) / 2;
             float bottom = height - labelHeight;
-            for (int category = 0; category < 5; category++) {
+            for (int category = 0; category < 6; category++) {
                 if (minutes[hour][category] <= 0) continue;
                 float barHeight = (float) ((height - labelHeight)
                         * minutes[hour][category] / max);

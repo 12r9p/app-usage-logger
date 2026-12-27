@@ -8,7 +8,7 @@ import android.view.View;
 
 // 1日の枠をカテゴリ面積（ツリーマップ）で表すセル
 public class TreemapCellView extends View {
-    private double[] categoryMinutes = new double[5];
+    private double[] categoryMinutes = new double[6];
     private String label = "";
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint textPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -46,7 +46,7 @@ public class TreemapCellView extends View {
         if (total > 0) {
             // スライス＆ダイス: 横方向に面積比例で分割
             float x = left;
-            for (int category = 0; category < 5; category++) {
+            for (int category = 0; category < 6; category++) {
                 if (categoryMinutes[category] <= 0) continue;
                 float sliceWidth = (float) (width * categoryMinutes[category] / total);
                 paint.setColor(HourChartView.CATEGORY_COLORS[category]);

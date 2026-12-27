@@ -313,7 +313,7 @@ public class MainActivity extends Activity {
         pageToday.addView(periodControls());
         pageToday.addView(deviceChips());
         java.util.List<Object[]> segments = currentSegments();
-        double[][] hourly = new double[24][5];
+        double[][] hourly = new double[24][6];
         java.util.Map<String, Long> byApp = new java.util.HashMap<>();
         long totalMs = 0;
         for (Object[] segment : segments) {
@@ -490,7 +490,7 @@ public class MainActivity extends Activity {
 
     private void buildStatsWith(java.util.List<Object[]> allSegments, long today) {
         java.util.List<Object[]> segments = new java.util.ArrayList<>();
-        String[] categoryNames = {"SNS", "動画", "仕事・開発", "コミュニケーション", "その他"};
+        String[] categoryNames = {"SNS", "動画", "AI", "仕事・開発", "コミュニケーション", "その他"};
         for (Object[] segment : allSegments) {
             boolean filterOk = "all".equals(statsFilter)
                     || statsFilter.equals(segment[2])
@@ -613,8 +613,8 @@ public class MainActivity extends Activity {
         long lastWeek = 0;
         java.util.Map<String, Long> thisApps = new java.util.HashMap<>();
         java.util.Map<String, Long> lastApps = new java.util.HashMap<>();
-        long[] thisCat = new long[5];
-        long[] lastCat = new long[5];
+        long[] thisCat = new long[6];
+        long[] lastCat = new long[6];
         for (Object[] segment : segments) {
             long duration = (Long) segment[1] - (Long) segment[0];
             boolean current = (Long) segment[0] >= today - 6 * 86400000L;
@@ -1329,7 +1329,7 @@ public class MainActivity extends Activity {
         long rangeStart = cal.getTimeInMillis();
         if (calendarDays == 30) {
             // 月表示: 日ごとの合計を7列グリッド
-            double[][] daily = new double[31][5];
+            double[][] daily = new double[31][6];
             if (calendarPageSegments != null) {
                 for (Object[] segment : calendarPageSegments) {
                     int index = (int) (((Long) segment[0] - rangeStart) / 86400000L);
@@ -1650,7 +1650,7 @@ public class MainActivity extends Activity {
 
     private LinearLayout categoryCard(java.util.List<Object[]> segments) {
         String[] names = {"SNS", "動画", "仕事・開発", "コミュニケーション", "その他"};
-        long[] totals = new long[5];
+        long[] totals = new long[6];
         for (Object[] segment : segments) {
             totals[categoryOf((String) segment[2])] +=
                     (Long) segment[1] - (Long) segment[0];
@@ -1975,18 +1975,20 @@ public class MainActivity extends Activity {
         // 動画
         if (a.contains("youtube") || a.contains("netflix") || a.contains("twitch")
                 || a.contains("morphe")) return 1;
+        // AI
+        if (a.contains("Muse") || a.contains("chatgpt") || a.contains("gemini")
+                || a.contains("claude") || a.contains("copilot")) return 2;
         // 仕事・開発
         if (a.contains("ghostty") || a.contains("code") || a.contains("github")
-                || a.contains("Muse") || a.contains("chatgpt") || a.contains("gemini")
                 || a.contains("calendar") || a.contains("カレンダー")
                 || a.contains("now-dashboard") || a.contains("console.cloud")
                 || a.contains("m3.material") || a.contains("coteditor")
-                || a.contains("docs.") || a.contains("accounts.google")) return 2;
+                || a.contains("docs.") || a.contains("accounts.google")) return 3;
         // コミュニケーション
         if (a.contains("line") || a.contains("discord") || a.contains("slack")
                 || a.contains("beeper") || a.contains("messages")
-                || a.contains("メッセージ") || a.contains("mail")) return 3;
-        return 4;
+                || a.contains("メッセージ") || a.contains("mail")) return 4;
+        return 5;
     }
 
     private String formatDuration(long ms) {

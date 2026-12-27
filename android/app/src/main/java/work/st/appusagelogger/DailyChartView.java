@@ -47,7 +47,7 @@ public class DailyChartView extends View {
         for (int i = 0; i < values.length; i++) {
             float left = i * slot + (slot - barWidth) / 2;
             float bottom = getHeight() - labelHeight;
-            for (int category = 0; category < 5; category++) {
+            for (int category = 0; category < 6; category++) {
                 if (values[i][category] <= 0) continue;
                 float barHeight = (float) ((getHeight() - labelHeight)
                         * values[i][category] / max);
