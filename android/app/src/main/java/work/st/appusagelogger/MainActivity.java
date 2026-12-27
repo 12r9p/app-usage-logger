@@ -2000,7 +2000,7 @@ public class MainActivity extends Activity {
         if (a.contains("youtube") || a.contains("netflix") || a.contains("twitch")
                 || a.contains("morphe")) return 1;
         // AI
-        if (a.contains("Muse") || a.contains("chatgpt") || a.contains("gemini")
+        if (a.contains("muse") || a.contains("chatgpt") || a.contains("gemini")
                 || a.contains("claude") || a.contains("copilot")) return 2;
         // 仕事・開発
         if (a.contains("ghostty") || a.contains("code") || a.contains("github")
