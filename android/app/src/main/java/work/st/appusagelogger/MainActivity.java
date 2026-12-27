@@ -2287,23 +2287,31 @@ public class MainActivity extends Activity {
         // SNS
         if (a.contains("instagram") || a.contains("x.com") || a.equals("x")
                 || a.contains("twitter") || a.contains("threads")
-                || a.contains("note.com")) return 0;
+                || a.contains("note.com") || a.contains("tweetie")
+                || a.contains("newchat") || a.contains("burbn")) return 0;
         // 動画
         if (a.contains("youtube") || a.contains("netflix") || a.contains("twitch")
-                || a.contains("morphe")) return 1;
+                || a.contains("morphe") || a.contains("amazon.aiv")) return 1;
         // AI
         if (a.contains("muse") || a.contains("chatgpt") || a.contains("gemini")
-                || a.contains("claude") || a.contains("copilot")) return 2;
+                || a.contains("claude") || a.contains("copilot")
+                || a.contains("facebook.hatch")) return 2;
         // 仕事・開発
         if (a.contains("ghostty") || a.contains("code") || a.contains("github")
                 || a.contains("calendar") || a.contains("カレンダー")
                 || a.contains("now-dashboard") || a.contains("console.cloud")
                 || a.contains("m3.material") || a.contains("coteditor")
-                || a.contains("docs.") || a.contains("accounts.google")) return 3;
+                || a.contains("docs.") || a.contains("accounts.google")
+                || a.contains("goodnotes") || a.contains("preview")
+                || a.contains("obsidian") || a.contains("documentsapp")
+                || a.contains("mobilenotes") || a.contains("mobilecal")
+                || a.contains("reminders") || a.contains("google.drive")) return 3;
         // コミュニケーション
         if (a.contains("line") || a.contains("discord") || a.contains("slack")
                 || a.contains("beeper") || a.contains("messages")
-                || a.contains("メッセージ") || a.contains("mail")) return 4;
+                || a.contains("メッセージ") || a.contains("mail")
+                || a.contains("mobilesms") || a.contains("signal")
+                || a.contains("whatsapp") || a.contains("dynamite")) return 4;
         return 5;
     }
 
