@@ -22,7 +22,7 @@ import android.widget.Toast;
 // Material 3 Expressive風の全面再構築UI。既存UI資産は使わない。
 public class MainActivity extends Activity {
     private EditText clientId, clientSecret, refreshToken, calendarId, deviceName;
-    private LinearLayout pageToday, pageTimeline, pageSettings, pageStats;
+    private LinearLayout pageToday, pageTimeline, pageSettings, pageStats, pageCalendar;
     private LinearLayout drawer;
     private TextView[] navLabels;
     private float density;
@@ -90,6 +90,7 @@ public class MainActivity extends Activity {
         pages.addView(timelineScroll);
         pages.addView(scrollOf(pageSettings));
         pages.addView(scrollOf(pageStats));
+        pages.addView(scrollOf(pageCalendar));
         progressBar = new android.widget.ProgressBar(this, null,
                 android.R.attr.progressBarStyleHorizontal);
         progressBar.setIndeterminate(true);
@@ -124,6 +125,7 @@ public class MainActivity extends Activity {
         buildTimeline();
         buildSettings();
         buildStats();
+        buildCalendar();
         showPage(0);
         root.postDelayed(this::fetchCalendar, 600);
         root.postDelayed(() -> {
@@ -219,9 +221,9 @@ public class MainActivity extends Activity {
         nav.setOrientation(LinearLayout.HORIZONTAL);
         nav.setBackgroundColor(color(android.R.color.system_neutral1_100));
         nav.setPadding(dp(12), dp(10), dp(12), dp(14));
-        String[] labels = {"今日", "タイムライン", "設定"};
-        navLabels = new TextView[3];
-        for (int i = 0; i < 3; i++) {
+        String[] labels = {"今日", "タイムライン", "カレンダー", "設定"};
+        navLabels = new TextView[4];
+        for (int i = 0; i < 4; i++) {
             TextView label = new TextView(this);
             label.setText(labels[i]);
             label.setTextSize(11.9f);
@@ -229,8 +231,11 @@ public class MainActivity extends Activity {
             label.setPadding(0, dp(10), 0, dp(10));
             label.setLayoutParams(new LinearLayout.LayoutParams(0,
                     LinearLayout.LayoutParams.WRAP_CONTENT, 1));
-            final int index = i;
-            label.setOnClickListener(v -> showPage(index));
+            final int index = i == 3 ? 2 : i == 2 ? 4 : i;
+            label.setOnClickListener(v -> {
+                if (index == 4) fetchCalendarPage();
+                showPage(index);
+            });
             navLabels[i] = label;
             nav.addView(label);
         }
@@ -238,8 +243,8 @@ public class MainActivity extends Activity {
     }
 
     private void showPage(int index) {
-        LinearLayout[] pages = {pageToday, pageTimeline, pageSettings, pageStats};
-        for (int i = 0; i < 4; i++) {
+        LinearLayout[] pages = {pageToday, pageTimeline, pageSettings, pageStats, pageCalendar};
+        for (int i = 0; i < 5; i++) {
             View pageView = (View) pages[i].getParent();
             pageView.setVisibility(i == index ? View.VISIBLE : View.GONE);
             if (i == index) {
@@ -248,17 +253,18 @@ public class MainActivity extends Activity {
                         .setInterpolator(new android.view.animation.DecelerateInterpolator())
                         .start();
             }
-            if (i >= 3) continue;
+            if (i >= 4) continue;
+            int navIndex = index == 2 ? 3 : index == 4 ? 2 : index;
             GradientDrawable pill = new GradientDrawable();
             pill.setCornerRadius(dp(24));
-            pill.setColor(i == index
+            pill.setColor(i == navIndex
                     ? color(android.R.color.system_accent1_100) : Color.TRANSPARENT);
             navLabels[i].setBackground(pill);
-            navLabels[i].setTextColor(color(i == index
+            navLabels[i].setTextColor(color(i == navIndex
                     ? android.R.color.system_accent1_900
                     : android.R.color.system_neutral1_600));
             navLabels[i].setTypeface(Typeface.DEFAULT,
-                    i == index ? Typeface.BOLD : Typeface.NORMAL);
+                    i == navIndex ? Typeface.BOLD : Typeface.NORMAL);
         }
     }
 
@@ -1023,6 +1029,128 @@ public class MainActivity extends Activity {
                 .setMessage(message.toString())
                 .setPositiveButton("閉じる", null)
                 .show();
+    }
+
+    private int calendarDays = 1;
+    private java.util.List<Object[]> calendarPageSegments;
+
+    private void buildCalendar() {
+        pageCalendar.addView(headerRow("カレンダー"));
+        LinearLayout segmented = new LinearLayout(this);
+        segmented.setOrientation(LinearLayout.HORIZONTAL);
+        segmented.setPadding(0, dp(12), 0, dp(8));
+        String[] modes = {"1日", "3日", "週", "月"};
+        int[] values = {1, 3, 7, 30};
+        for (int i = 0; i < modes.length; i++) {
+            TextView label = new TextView(this);
+            label.setText(modes[i]);
+            label.setGravity(Gravity.CENTER);
+            label.setTextSize(12.0f);
+            label.setPadding(0, dp(8), 0, dp(8));
+            boolean active = calendarDays == values[i];
+            GradientDrawable bg = new GradientDrawable();
+            bg.setCornerRadius(dp(20));
+            bg.setColor(color(active ? android.R.color.system_accent1_600
+                    : android.R.color.system_neutral1_100));
+            label.setBackground(bg);
+            label.setTextColor(active ? Color.WHITE
+                    : color(android.R.color.system_neutral1_900));
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0,
+                    LinearLayout.LayoutParams.WRAP_CONTENT, 1);
+            params.rightMargin = dp(8);
+            label.setLayoutParams(params);
+            final int target = values[i];
+            label.setOnClickListener(v -> {
+                calendarDays = target;
+                fetchCalendarPage();
+            });
+            segmented.addView(label);
+        }
+        pageCalendar.addView(segmented);
+        java.util.Calendar cal = java.util.Calendar.getInstance();
+        cal.set(java.util.Calendar.HOUR_OF_DAY, 0);
+        cal.set(java.util.Calendar.MINUTE, 0);
+        cal.set(java.util.Calendar.SECOND, 0);
+        cal.set(java.util.Calendar.MILLISECOND, 0);
+        if (calendarDays == 7) {
+            int dow = (cal.get(java.util.Calendar.DAY_OF_WEEK) + 5) % 7;
+            cal.add(java.util.Calendar.DAY_OF_MONTH, -dow);
+        } else if (calendarDays == 30) {
+            cal.set(java.util.Calendar.DAY_OF_MONTH, 1);
+        }
+        long rangeStart = cal.getTimeInMillis();
+        if (calendarDays == 30) {
+            // 月表示: 日ごとの合計を7列グリッド
+            double[] daily = new double[31];
+            if (calendarPageSegments != null) {
+                for (Object[] segment : calendarPageSegments) {
+                    int index = (int) (((Long) segment[0] - rangeStart) / 86400000L);
+                    if (index >= 0 && index < 31) {
+                        daily[index] += ((Long) segment[1] - (Long) segment[0]) / 60000.0;
+                    }
+                }
+            }
+            LinearLayout grid = new LinearLayout(this);
+            grid.setOrientation(LinearLayout.VERTICAL);
+            for (int week = 0; week < 5; week++) {
+                LinearLayout row = new LinearLayout(this);
+                row.setOrientation(LinearLayout.HORIZONTAL);
+                for (int dow = 0; dow < 7; dow++) {
+                    int day = week * 7 + dow;
+                    TextView cell = new TextView(this);
+                    cell.setGravity(Gravity.CENTER);
+                    cell.setTextSize(11.0f);
+                    cell.setPadding(0, dp(10), 0, dp(10));
+                    if (day < 31) {
+                        cell.setText((day + 1) + "\n" + Math.round(daily[day]) + "分");
+                        int alpha = (int) Math.min(255, 30 + daily[day]);
+                        GradientDrawable cellBg = new GradientDrawable();
+                        cellBg.setCornerRadius(dp(12));
+                        cellBg.setColor((alpha << 24) | 0x000A84FF);
+                        cell.setBackground(cellBg);
+                        cell.setTextColor(daily[day] > 180 ? Color.WHITE
+                                : color(android.R.color.system_neutral1_900));
+                    }
+                    cell.setLayoutParams(new LinearLayout.LayoutParams(0,
+                            LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+                    row.addView(cell);
+                }
+                grid.addView(row);
+            }
+            pageCalendar.addView(grid);
+        } else {
+            CalendarGridView gridView = new CalendarGridView(this);
+            gridView.setData(calendarPageSegments, rangeStart, calendarDays);
+            gridView.setLayoutParams(new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, dp(640)));
+            pageCalendar.addView(gridView);
+        }
+    }
+
+    private void fetchCalendarPage() {
+        java.util.Calendar cal = java.util.Calendar.getInstance();
+        cal.set(java.util.Calendar.HOUR_OF_DAY, 0);
+        cal.set(java.util.Calendar.MINUTE, 0);
+        cal.set(java.util.Calendar.SECOND, 0);
+        cal.set(java.util.Calendar.MILLISECOND, 0);
+        if (calendarDays == 7) {
+            int dow = (cal.get(java.util.Calendar.DAY_OF_WEEK) + 5) % 7;
+            cal.add(java.util.Calendar.DAY_OF_MONTH, -dow);
+        } else if (calendarDays == 30) {
+            cal.set(java.util.Calendar.DAY_OF_MONTH, 1);
+        }
+        long from = cal.getTimeInMillis();
+        long to = from + (long) calendarDays * 86400000L;
+        if (progressBar != null) progressBar.setVisibility(View.VISIBLE);
+        new Thread(() -> {
+            java.util.List<Object[]> fetched = Store.calendarSegments(this, from, to);
+            calendarPageSegments = fetched;
+            runOnUiThread(() -> {
+                if (progressBar != null) progressBar.setVisibility(View.GONE);
+                pageCalendar.removeAllViews();
+                buildCalendar();
+            });
+        }).start();
     }
 
     private LinearLayout periodControls() {
