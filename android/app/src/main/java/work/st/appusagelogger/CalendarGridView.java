@@ -153,7 +153,7 @@ public class CalendarGridView extends View {
                         && event.getPointerCount() == 1) {
                     scrollY -= event.getY() - lastTouchY;
                     scrollY = Math.max(0, Math.min(scrollY,
-                            Math.max(0, pinchContentHeight - getHeight())));
+                            Math.max(0, contentHeight - getHeight())));
                     invalidate();
                 }
                 lastTouchY = event.getY();
