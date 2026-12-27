@@ -841,6 +841,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                            name: NSWorkspace.willSleepNotification, object: nil)
         center.addObserver(self, selector: #selector(didWake),
                            name: NSWorkspace.didWakeNotification, object: nil)
+        center.addObserver(self, selector: #selector(appActivated),
+                           name: NSWorkspace.didActivateApplicationNotification,
+                           object: nil)
         DistributedNotificationCenter.default().addObserver(
             self, selector: #selector(screenLocked),
             name: Notification.Name("com.apple.screenIsLocked"), object: nil)
@@ -854,6 +857,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             appendQueue(closed)
         }
         flushAsync()
+    }
+
+    @objc func appActivated() {
+        // アプリ切り替えを即時検知する
+        tick()
     }
 
     @objc func didWake() {
