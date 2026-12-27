@@ -484,6 +484,191 @@ func importIOS() -> Int {
     return count
 }
 
+// MARK: - Biome SEGB読み取り（iOS取り込み）
+// ~/Library/Biome/streams/restricted/App.InFocus/remote/<deviceUUID>/*
+// SEGB v1/v2 + protobuf(field3=foreground, field4=CFAbsoluteTime, field6=bundleID)
+struct FocusEvent { var bundle: String; var foreground: Bool; var time: Double }
+
+func readUInt32LE(_ data: Data, _ offset: Int) -> UInt32 {
+    guard offset + 4 <= data.count else { return 0 }
+    return data.withUnsafeBytes {
+        UInt32(littleEndian: $0.loadUnaligned(fromByteOffset: offset, as: UInt32.self))
+    }
+}
+func readDoubleLE(_ data: Data, _ offset: Int) -> Double {
+    guard offset + 8 <= data.count else { return 0 }
+    let bits = data.withUnsafeBytes {
+        UInt64(littleEndian: $0.loadUnaligned(fromByteOffset: offset, as: UInt64.self))
+    }
+    return Double(bitPattern: bits)
+}
+
+func parseProtobuf(_ payload: Data) -> FocusEvent? {
+    var index = 0
+    var bundle = ""
+    var foreground = false
+    var time = 0.0
+    func varint() -> UInt64 {
+        var result: UInt64 = 0
+        var shift: UInt64 = 0
+        while index < payload.count {
+            let byte = payload[index]; index += 1
+            result |= UInt64(byte & 0x7f) << shift
+            if byte & 0x80 == 0 { break }
+            shift += 7
+            if shift > 63 { break }
+        }
+        return result
+    }
+    while index < payload.count {
+        let key = varint()
+        let field = key >> 3
+        let wire = key & 7
+        switch wire {
+        case 0:
+            let value = varint()
+            if field == 3 { foreground = value != 0 }
+        case 1:
+            if index + 8 <= payload.count {
+                let value = readDoubleLE(payload, index)
+                if field == 4 { time = value }
+                index += 8
+            } else { return nil }
+        case 2:
+            let length = Int(varint())
+            guard index + length <= payload.count else { return nil }
+            if field == 6 {
+                bundle = String(data: payload.subdata(in: index..<(index + length)),
+                                encoding: .utf8) ?? ""
+            }
+            index += length
+        case 5:
+            index += 4
+        default:
+            return nil
+        }
+    }
+    if bundle.isEmpty || time == 0 { return nil }
+    return FocusEvent(bundle: bundle, foreground: foreground, time: time + 978307200)
+}
+
+func parseSEGB(_ data: Data) -> [FocusEvent] {
+    var events: [FocusEvent] = []
+    guard data.count > 56 else { return events }
+    let magicStart = String(data: data.subdata(in: 0..<4), encoding: .ascii)
+    if magicStart == "SEGB" {
+        // v2: trailer at end
+        let count = Int(readUInt32LE(data, 4))
+        let trailerStart = data.count - count * 16
+        guard count > 0, trailerStart >= 32 else { return events }
+        var entries: [(end: Int, state: Int)] = []
+        for i in 0..<count {
+            let base = trailerStart + i * 16
+            entries.append((Int(readUInt32LE(data, base)),
+                            Int(readUInt32LE(data, base + 4))))
+        }
+        entries.sort { $0.end < $1.end }
+        var offset = 32
+        for entry in entries {
+            let recordEnd = 32 + entry.end
+            guard recordEnd <= trailerStart, offset + 8 <= recordEnd else { break }
+            if entry.state == 1 {
+                let payload = data.subdata(in: (offset + 8)..<recordEnd)
+                if let event = parseProtobuf(payload) { events.append(event) }
+            }
+            offset = (recordEnd + 3) / 4 * 4
+        }
+    } else {
+        // v1: 56byte header, records 32byte header + payload, 8byte align
+        let endOfData = Int(readUInt32LE(data, 0))
+        var offset = 56
+        while offset + 32 <= min(endOfData, data.count) {
+            let length = Int(readUInt32LE(data, offset))
+            let state = Int(readUInt32LE(data, offset + 4))
+            guard length >= 0, offset + 32 + length <= data.count else { break }
+            if state == 1 {
+                let payload = data.subdata(in: (offset + 32)..<(offset + 32 + length))
+                if let event = parseProtobuf(payload) { events.append(event) }
+            }
+            offset = (offset + 32 + length + 7) / 8 * 8
+        }
+    }
+    return events
+}
+
+func importIOSBiome() -> Int {
+    let remoteDir = home.appendingPathComponent(
+        "Library/Biome/streams/restricted/App.InFocus/remote")
+    guard let devices = try? FileManager.default.contentsOfDirectory(
+        at: remoteDir, includingPropertiesForKeys: nil) else { return 0 }
+    let stateURL = dataDir.appendingPathComponent("ios-import-state.json")
+    var lastEnd = 0.0
+    if let data = try? Data(contentsOf: stateURL),
+       let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
+        lastEnd = obj["last_end"] as? Double ?? 0
+    }
+    let iso = ISO8601DateFormatter()
+    var count = 0
+    var maxEnd = lastEnd
+    for deviceDir in devices {
+        let device = "ios-" + deviceDir.lastPathComponent.prefix(8).lowercased()
+        guard let files = try? FileManager.default.contentsOfDirectory(
+            at: deviceDir, includingPropertiesForKeys: nil) else { continue }
+        var events: [FocusEvent] = []
+        for file in files {
+            if let data = try? Data(contentsOf: file) {
+                events.append(contentsOf: parseSEGB(data))
+            }
+        }
+        events.sort { $0.time < $1.time }
+        var open: FocusEvent?
+        for event in events {
+            if event.foreground {
+                if let prev = open, prev.bundle != event.bundle {
+                    count += emitIOSSegment(prev, end: event.time, device: device,
+                                            iso: iso, after: lastEnd)
+                    maxEnd = max(maxEnd, event.time)
+                }
+                open = event
+            } else if let prev = open, prev.bundle == event.bundle {
+                count += emitIOSSegment(prev, end: event.time, device: device,
+                                        iso: iso, after: lastEnd)
+                maxEnd = max(maxEnd, event.time)
+                open = nil
+            }
+        }
+    }
+    if maxEnd > lastEnd {
+        try? FileManager.default.createDirectory(at: dataDir, withIntermediateDirectories: true)
+        if let data = try? JSONSerialization.data(withJSONObject: ["last_end": maxEnd]) {
+            try? data.write(to: stateURL)
+        }
+    }
+    return count
+}
+
+func emitIOSSegment(_ startEvent: FocusEvent, end: Double, device: String,
+                    iso: ISO8601DateFormatter, after: Double) -> Int {
+    let start = startEvent.time
+    guard end > start, end > after, end - start < 86400 else { return 0 }
+    let app = startEvent.bundle
+    let sid = sha256Hex("\(device)|\(app)|\(Int(start))|\(Int(end))")
+    let desc = [
+        "device=\(device)", "app=\(app)", "app_id=\(app)",
+        "source=ios-biome", "segment_id=\(sid)",
+    ].joined(separator: "\n")
+    appendQueue([
+        "summary": app,
+        "description": desc,
+        "start": ["dateTime": iso.string(from: Date(timeIntervalSince1970: start))],
+        "end": ["dateTime": iso.string(from: Date(timeIntervalSince1970: end))],
+        "extendedProperties": ["private": [
+            "device": device, "app_id": app,
+            "source": "ios-biome", "segment_id": sid]],
+    ])
+    return 1
+}
+
 // MARK: - メニューバー
 
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
@@ -566,7 +751,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func tick() {
         if Date().timeIntervalSince(lastIOSImport) >= 900 {
             lastIOSImport = Date()
-            DispatchQueue.global(qos: .utility).async { importIOS() }
+            DispatchQueue.global(qos: .utility).async { _ = importIOSBiome() }
         }
         if paused { return }
         if let cur = segmenter.current, Date().timeIntervalSince(cur.start) >= 300 {
@@ -655,7 +840,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc func importIOSNow() {
         DispatchQueue.global(qos: .utility).async { [weak self] in
-            importIOS()
+            _ = importIOSBiome()
             DispatchQueue.main.async { self?.flushAsync() }
         }
     }
@@ -778,7 +963,7 @@ case "ios-check":
         print(out)
     }
 case "ios-import":
-    print("取り込み: \(importIOS()) 件")
+    print("取り込み: \(importIOSBiome()) 件")
     print("送信済み: \(flush()) 件")
 case "flush":
     print("送信済み: \(flush()) 件")
