@@ -1176,8 +1176,8 @@ public class MainActivity extends Activity {
                 dateHeader.setOrientation(LinearLayout.HORIZONTAL);
                 dateHeader.setPadding(dp(36), dp(4), 0, dp(4));
                 String[] weekdays = {"日", "月", "火", "水", "木", "金", "土"};
-                int headerDays = calendarDays == 30 ? 7 : calendarDays;
-                for (int i = 0; i < headerDays; i++) {
+                int headerDays = 61;
+                for (int i = -30; i <= 30; i++) {
                     java.util.Calendar dayCal = java.util.Calendar.getInstance();
                     dayCal.add(java.util.Calendar.DAY_OF_MONTH,
                             calendarOffsetDays + i);
@@ -1206,11 +1206,27 @@ public class MainActivity extends Activity {
                         date.setGravity(Gravity.CENTER);
                     }
                     cell.addView(date);
-                    cell.setLayoutParams(new LinearLayout.LayoutParams(0,
-                            LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+                    cell.setLayoutParams(new LinearLayout.LayoutParams(dp(52),
+                            LinearLayout.LayoutParams.WRAP_CONTENT));
+                    final int cellOffset = calendarOffsetDays + i;
+                    cell.setOnClickListener(v -> {
+                        calendarOffsetDays = cellOffset;
+                        calendarDays = 1;
+                        calendarCacheDays = 0;
+                        fetchCalendarPage();
+                    });
                     dateHeader.addView(cell);
                 }
-                pageCalendar.addView(dateHeader);
+                android.widget.HorizontalScrollView dateScroll =
+                        new android.widget.HorizontalScrollView(this);
+                dateScroll.setHorizontalScrollBarEnabled(false);
+                dateScroll.setOnTouchListener((v, event) -> {
+                    v.getParent().requestDisallowInterceptTouchEvent(true);
+                    return false;
+                });
+                dateScroll.addView(dateHeader);
+                pageCalendar.addView(dateScroll);
+                dateScroll.post(() -> dateScroll.scrollTo(dp(52) * 27, 0));
             }
             pageCalendar.addView(text(label, 18,
                     android.R.color.system_neutral1_900, true));
