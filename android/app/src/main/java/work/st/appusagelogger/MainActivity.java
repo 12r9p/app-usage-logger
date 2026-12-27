@@ -1082,12 +1082,13 @@ public class MainActivity extends Activity {
         long rangeStart = cal.getTimeInMillis();
         if (calendarDays == 30) {
             // 月表示: 日ごとの合計を7列グリッド
-            double[] daily = new double[31];
+            double[][] daily = new double[31][5];
             if (calendarPageSegments != null) {
                 for (Object[] segment : calendarPageSegments) {
                     int index = (int) (((Long) segment[0] - rangeStart) / 86400000L);
                     if (index >= 0 && index < 31) {
-                        daily[index] += ((Long) segment[1] - (Long) segment[0]) / 60000.0;
+                        daily[index][categoryOf((String) segment[2])] +=
+                                ((Long) segment[1] - (Long) segment[0]) / 60000.0;
                     }
                 }
             }
@@ -1098,19 +1099,9 @@ public class MainActivity extends Activity {
                 row.setOrientation(LinearLayout.HORIZONTAL);
                 for (int dow = 0; dow < 7; dow++) {
                     int day = week * 7 + dow;
-                    TextView cell = new TextView(this);
-                    cell.setGravity(Gravity.CENTER);
-                    cell.setTextSize(11.0f);
-                    cell.setPadding(0, dp(10), 0, dp(10));
+                    TreemapCellView cell = new TreemapCellView(this);
                     if (day < 31) {
-                        cell.setText((day + 1) + "\n" + Math.round(daily[day]) + "分");
-                        int alpha = (int) Math.min(255, 30 + daily[day]);
-                        GradientDrawable cellBg = new GradientDrawable();
-                        cellBg.setCornerRadius(dp(12));
-                        cellBg.setColor((alpha << 24) | 0x000A84FF);
-                        cell.setBackground(cellBg);
-                        cell.setTextColor(daily[day] > 180 ? Color.WHITE
-                                : color(android.R.color.system_neutral1_900));
+                        cell.setData(String.valueOf(day + 1), daily[day]);
                     }
                     cell.setLayoutParams(new LinearLayout.LayoutParams(0,
                             LinearLayout.LayoutParams.WRAP_CONTENT, 1));
