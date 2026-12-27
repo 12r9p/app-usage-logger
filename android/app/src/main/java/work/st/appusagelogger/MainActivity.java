@@ -27,6 +27,8 @@ public class MainActivity extends Activity {
     private float density;
     private java.util.List<Object[]> calendarSegments;
     private String selectedDevice = "all";
+    private int dayOffset = 0;
+    private boolean weekMode = false;
 
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -50,23 +52,35 @@ public class MainActivity extends Activity {
         pages.addView(scrollOf(pageSettings));
         root.addView(pages);
         root.addView(bottomNav());
+        // 横スワイプで日付移動
+        android.view.GestureDetector detector = new android.view.GestureDetector(this,
+                new android.view.GestureDetector.SimpleOnGestureListener() {
+                    @Override public boolean onFling(android.view.MotionEvent e1,
+                            android.view.MotionEvent e2, float velocityX, float velocityY) {
+                        if (e1 == null || e2 == null) return false;
+                        float dx = e2.getX() - e1.getX();
+                        if (Math.abs(dx) > dp(80) && Math.abs(velocityX) > Math.abs(velocityY)) {
+                            if (dx > 0) {
+                                dayOffset--;
+                            } else if (dayOffset < 0) {
+                                dayOffset++;
+                            } else {
+                                return false;
+                            }
+                            fetchCalendar();
+                            rebuildPages();
+                            return true;
+                        }
+                        return false;
+                    }
+                });
+        root.setOnTouchListener((v, event) -> detector.onTouchEvent(event));
         setContentView(root);
         buildToday();
         buildTimeline();
         buildSettings();
         showPage(0);
-        new Thread(() -> {
-            java.util.List<Object[]> fetched = Store.calendarTodaySegments(this);
-            if (true) {
-                calendarSegments = fetched;
-                runOnUiThread(() -> {
-                    pageToday.removeAllViews();
-                    pageTimeline.removeAllViews();
-                    buildToday();
-                    buildTimeline();
-                });
-            }
-        }).start();
+        fetchCalendar();
     }
 
     private int color(int id) { return getColor(id); }
@@ -84,6 +98,31 @@ public class MainActivity extends Activity {
         scroll.setFillViewport(true);
         scroll.addView(page);
         return scroll;
+    }
+
+    private void fetchCalendar() {
+        java.util.Calendar cal = java.util.Calendar.getInstance();
+        cal.set(java.util.Calendar.HOUR_OF_DAY, 0);
+        cal.set(java.util.Calendar.MINUTE, 0);
+        cal.set(java.util.Calendar.SECOND, 0);
+        cal.set(java.util.Calendar.MILLISECOND, 0);
+        cal.add(java.util.Calendar.DAY_OF_MONTH, dayOffset - (weekMode ? 6 : 0));
+        long from = cal.getTimeInMillis();
+        long to = from + (weekMode ? 7 : 1) * 86400000L;
+        new Thread(() -> {
+            java.util.List<Object[]> fetched = Store.calendarSegments(this, from, to);
+            calendarSegments = fetched;
+            runOnUiThread(this::rebuildPages);
+        }).start();
+    }
+
+    private void rebuildPages() {
+        pageToday.removeAllViews();
+        pageTimeline.removeAllViews();
+        buildToday();
+        buildTimeline();
+        pageToday.setAlpha(0f);
+        pageToday.animate().alpha(1f).setDuration(250).start();
     }
 
     private LinearLayout bottomNav() {
@@ -112,7 +151,13 @@ public class MainActivity extends Activity {
     private void showPage(int index) {
         LinearLayout[] pages = {pageToday, pageTimeline, pageSettings};
         for (int i = 0; i < 3; i++) {
-            ((View) pages[i].getParent()).setVisibility(i == index ? View.VISIBLE : View.GONE);
+            View pageView = (View) pages[i].getParent();
+            pageView.setVisibility(i == index ? View.VISIBLE : View.GONE);
+            if (i == index) {
+                pageView.setAlpha(0f);
+                pageView.setTranslationY(dp(12));
+                pageView.animate().alpha(1f).translationY(0).setDuration(220).start();
+            }
             GradientDrawable pill = new GradientDrawable();
             pill.setCornerRadius(dp(24));
             pill.setColor(i == index
@@ -154,6 +199,7 @@ public class MainActivity extends Activity {
     private void buildToday() {
         pageToday.addView(text("スクリーンタイム", 28,
                 android.R.color.system_neutral1_900, true));
+        pageToday.addView(periodControls());
         pageToday.addView(deviceChips());
         java.util.List<Object[]> segments = currentSegments();
         double[][] hourly = new double[24][5];
@@ -170,7 +216,7 @@ public class MainActivity extends Activity {
                     [categoryOf((String) segment[2])] += (end - start) / 60000.0;
         }
         LinearLayout hero = card(android.R.color.system_accent1_100);
-        hero.addView(text("今日の合計", 14, android.R.color.system_accent1_900, false));
+        hero.addView(text(weekMode ? "7日間の合計" : "今日の合計", 14, android.R.color.system_accent1_900, false));
         hero.addView(text(formatDuration(totalMs), 44,
                 android.R.color.system_accent1_900, true));
         HourChartView chart = new HourChartView(this);
@@ -178,6 +224,9 @@ public class MainActivity extends Activity {
         chart.setLayoutParams(new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, dp(140)));
         hero.addView(chart);
+        chart.setScaleY(0f);
+        chart.setPivotY(dp(140));
+        chart.animate().scaleY(1f).setDuration(500).start();
         pageToday.addView(hero);
 
         LinearLayout rankingCard = card(android.R.color.system_neutral1_100);
@@ -196,7 +245,85 @@ public class MainActivity extends Activity {
                     android.R.color.system_neutral1_600, false));
         }
         pageToday.addView(rankingCard);
+        pageToday.addView(categoryCard(segments));
+        pageToday.addView(focusBatteryCard(segments));
         pageToday.addView(statusCard());
+    }
+
+    private LinearLayout periodControls() {
+        LinearLayout layout = new LinearLayout(this);
+        layout.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout segmented = new LinearLayout(this);
+        segmented.setOrientation(LinearLayout.HORIZONTAL);
+        segmented.setPadding(0, dp(14), 0, 0);
+        String[] modes = {"日", "週"};
+        for (int i = 0; i < 2; i++) {
+            TextView label = new TextView(this);
+            label.setText(modes[i]);
+            label.setGravity(Gravity.CENTER);
+            label.setTextSize(14);
+            label.setPadding(0, dp(8), 0, dp(8));
+            boolean active = weekMode == (i == 1);
+            GradientDrawable bg = new GradientDrawable();
+            bg.setCornerRadius(dp(20));
+            bg.setColor(color(active ? android.R.color.system_accent1_600
+                    : android.R.color.system_neutral1_100));
+            label.setBackground(bg);
+            label.setTextColor(active ? Color.WHITE
+                    : color(android.R.color.system_neutral1_900));
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0,
+                    LinearLayout.LayoutParams.WRAP_CONTENT, 1);
+            params.rightMargin = dp(8);
+            label.setLayoutParams(params);
+            final boolean target = i == 1;
+            label.setOnClickListener(v -> {
+                weekMode = target;
+                fetchCalendar();
+                rebuildPages();
+            });
+            segmented.addView(label);
+        }
+        layout.addView(segmented);
+        LinearLayout dateRow = new LinearLayout(this);
+        dateRow.setOrientation(LinearLayout.HORIZONTAL);
+        dateRow.setGravity(Gravity.CENTER_VERTICAL);
+        dateRow.setPadding(0, dp(10), 0, 0);
+        TextView prev = navArrow("‹");
+        prev.setOnClickListener(v -> { dayOffset--; fetchCalendar(); rebuildPages(); });
+        dateRow.addView(prev);
+        java.util.Calendar cal = java.util.Calendar.getInstance();
+        cal.add(java.util.Calendar.DAY_OF_MONTH, dayOffset);
+        String dateLabel = new java.text.SimpleDateFormat("M月d日（E）",
+                java.util.Locale.JAPAN).format(cal.getTime())
+                + (dayOffset == 0 ? "  今日" : "");
+        TextView date = text(weekMode ? dateLabel + "までの7日間" : dateLabel, 16,
+                android.R.color.system_neutral1_900, true);
+        date.setGravity(Gravity.CENTER);
+        date.setLayoutParams(new LinearLayout.LayoutParams(0,
+                LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+        date.setOnClickListener(v -> { dayOffset = 0; fetchCalendar(); rebuildPages(); });
+        dateRow.addView(date);
+        TextView next = navArrow("›");
+        next.setOnClickListener(v -> {
+            if (dayOffset < 0) { dayOffset++; fetchCalendar(); rebuildPages(); }
+        });
+        dateRow.addView(next);
+        layout.addView(dateRow);
+        return layout;
+    }
+
+    private TextView navArrow(String glyph) {
+        TextView arrow = new TextView(this);
+        arrow.setText(glyph);
+        arrow.setTextSize(24);
+        arrow.setGravity(Gravity.CENTER);
+        arrow.setTextColor(color(android.R.color.system_accent1_900));
+        GradientDrawable bg = new GradientDrawable();
+        bg.setShape(GradientDrawable.OVAL);
+        bg.setColor(color(android.R.color.system_neutral1_100));
+        arrow.setBackground(bg);
+        arrow.setLayoutParams(new LinearLayout.LayoutParams(dp(44), dp(44)));
+        return arrow;
     }
 
     private java.util.List<Object[]> currentSegments() {
@@ -211,7 +338,7 @@ public class MainActivity extends Activity {
         return filtered;
     }
 
-    private LinearLayout deviceChips() {
+    private android.widget.HorizontalScrollView deviceChips() {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setPadding(0, dp(12), 0, 0);
@@ -244,14 +371,15 @@ public class MainActivity extends Activity {
             chip.setLayoutParams(params);
             chip.setOnClickListener(v -> {
                 selectedDevice = option;
-                pageToday.removeAllViews();
-                pageTimeline.removeAllViews();
-                buildToday();
-                buildTimeline();
+                rebuildPages();
             });
             row.addView(chip);
         }
-        return row;
+        android.widget.HorizontalScrollView scroll =
+                new android.widget.HorizontalScrollView(this);
+        scroll.setHorizontalScrollBarEnabled(false);
+        scroll.addView(row);
+        return scroll;
     }
 
     private LinearLayout appRow(String app, long ms, long max) {
@@ -303,6 +431,75 @@ public class MainActivity extends Activity {
         barTrack.addView(barFill);
         row.addView(barTrack);
         return row;
+    }
+
+    private LinearLayout categoryCard(java.util.List<Object[]> segments) {
+        String[] names = {"SNS", "動画", "仕事・開発", "コミュニケーション", "その他"};
+        long[] totals = new long[5];
+        for (Object[] segment : segments) {
+            totals[categoryOf((String) segment[2])] +=
+                    (Long) segment[1] - (Long) segment[0];
+        }
+        LinearLayout cardLayout = card(android.R.color.system_neutral1_100);
+        cardLayout.addView(text("カテゴリ", 18,
+                android.R.color.system_neutral1_900, true));
+        for (int i = 0; i < 5; i++) {
+            if (totals[i] == 0) continue;
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setPadding(0, dp(8), 0, 0);
+            View dot = new View(this);
+            GradientDrawable circle = new GradientDrawable();
+            circle.setShape(GradientDrawable.OVAL);
+            circle.setColor(HourChartView.CATEGORY_COLORS[i]);
+            dot.setBackground(circle);
+            dot.setLayoutParams(new LinearLayout.LayoutParams(dp(12), dp(12)));
+            row.addView(dot);
+            TextView name = text(names[i], 15,
+                    android.R.color.system_neutral1_900, false);
+            name.setPadding(dp(10), 0, 0, 0);
+            name.setLayoutParams(new LinearLayout.LayoutParams(0,
+                    LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+            row.addView(name);
+            row.addView(text(formatDuration(totals[i]), 15,
+                    android.R.color.system_neutral1_600, false));
+            cardLayout.addView(row);
+        }
+        return cardLayout;
+    }
+
+    private LinearLayout focusBatteryCard(java.util.List<Object[]> segments) {
+        java.util.Map<String, Long> focus = new java.util.HashMap<>();
+        String lastBattery = "";
+        long lastBatteryTime = 0;
+        for (Object[] segment : segments) {
+            if (segment.length > 4 && !((String) segment[4]).isEmpty()) {
+                focus.merge((String) segment[4],
+                        (Long) segment[1] - (Long) segment[0], Long::sum);
+            }
+            if (segment.length > 5 && !((String) segment[5]).isEmpty()
+                    && (Long) segment[1] > lastBatteryTime) {
+                lastBatteryTime = (Long) segment[1];
+                lastBattery = (String) segment[5];
+            }
+        }
+        LinearLayout cardLayout = card(android.R.color.system_neutral1_100);
+        cardLayout.addView(text("集中モードとバッテリー", 18,
+                android.R.color.system_neutral1_900, true));
+        if (focus.isEmpty()) {
+            cardLayout.addView(text("集中モードの記録なし", 15,
+                    android.R.color.system_neutral1_600, false));
+        }
+        for (java.util.Map.Entry<String, Long> entry : focus.entrySet()) {
+            cardLayout.addView(text(entry.getKey() + "  "
+                    + formatDuration(entry.getValue()), 15,
+                    android.R.color.system_neutral1_900, false));
+        }
+        cardLayout.addView(text("直近のバッテリー  "
+                + (lastBattery.isEmpty() ? "記録なし" : lastBattery), 15,
+                android.R.color.system_neutral1_900, false));
+        return cardLayout;
     }
 
     private LinearLayout statusCard() {

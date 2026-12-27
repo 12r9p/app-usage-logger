@@ -307,18 +307,22 @@ final class Store {
 
     // カレンダーから今日の区間を読む: [開始ms, 終了ms, アプリ名, デバイス]
     static java.util.List<Object[]> calendarTodaySegments(Context context) {
+        java.util.Calendar cal = java.util.Calendar.getInstance();
+        cal.set(java.util.Calendar.HOUR_OF_DAY, 0);
+        cal.set(java.util.Calendar.MINUTE, 0);
+        cal.set(java.util.Calendar.SECOND, 0);
+        cal.set(java.util.Calendar.MILLISECOND, 0);
+        return calendarSegments(context, cal.getTimeInMillis(),
+                cal.getTimeInMillis() + 86400000L);
+    }
+
+    static java.util.List<Object[]> calendarSegments(Context context, long fromMs, long toMs) {
         java.util.List<Object[]> result = new java.util.ArrayList<>();
         try {
             String token = accessToken(context);
             String calendarId = prefs(context).getString("calendar_id", "");
-            java.util.Calendar cal = java.util.Calendar.getInstance();
-            cal.set(java.util.Calendar.HOUR_OF_DAY, 0);
-            cal.set(java.util.Calendar.MINUTE, 0);
-            cal.set(java.util.Calendar.SECOND, 0);
-            cal.set(java.util.Calendar.MILLISECOND, 0);
-            String timeMin = Instant.ofEpochMilli(cal.getTimeInMillis()).toString();
-            String timeMax = Instant.ofEpochMilli(
-                    cal.getTimeInMillis() + 86400000L).toString();
+            String timeMin = Instant.ofEpochMilli(fromMs).toString();
+            String timeMax = Instant.ofEpochMilli(toMs).toString();
             String pageToken = null;
             do {
                 String url = "https://www.googleapis.com/calendar/v3/calendars/"
@@ -352,7 +356,10 @@ final class Store {
                                 .getString("dateTime")).toEpochMilli();
                         result.add(new Object[]{start, end,
                                 event.optString("summary", "?"),
-                                fields.getOrDefault("device", "不明")});
+                                fields.getOrDefault("device", "不明"),
+                                fields.getOrDefault("focus_mode", ""),
+                                fields.getOrDefault("battery", ""),
+                                fields.getOrDefault("app_id", "")});
                     }
                 }
                 pageToken = json.optString("nextPageToken", null);
