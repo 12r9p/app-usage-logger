@@ -700,6 +700,56 @@ func emitIOSSegment(_ startEvent: FocusEvent, end: Double, device: String,
     return 1
 }
 
+func renameIOSDevices() -> Int {
+    let config = jsonFile(configDir.appendingPathComponent("config.json"))
+    guard let calendarId = config["calendar_id"] as? String,
+          let token = accessToken(config: config) else { return 0 }
+    let encoded = calendarId.addingPercentEncoding(
+        withAllowedCharacters: .alphanumerics) ?? calendarId
+    let mapping = [
+        "ios-eed3bdeb": "iPhone 12 Pro",
+        "ios-3736f5b1": "iPad Pro M2",
+        "ios-bf1d4fa2": "iPhone SE3",
+        "ios-3a2b52a1": "Apple Watch",
+    ]
+    var updated = 0
+    for (old, new) in mapping {
+        var pageToken = ""
+        repeat {
+            var urlString = "https://www.googleapis.com/calendar/v3/calendars/\(encoded)/events"
+                + "?privateExtendedProperty=device%3D\(old)&maxResults=2500&singleEvents=true"
+            if !pageToken.isEmpty { urlString += "&pageToken=\(pageToken)" }
+            let (status, data) = httpJSON(URL(string: urlString)!, method: "GET",
+                body: nil, headers: ["Authorization": "Bearer \(token)"])
+            guard status == 200,
+                  let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  let items = obj["items"] as? [[String: Any]] else { break }
+            pageToken = obj["nextPageToken"] as? String ?? ""
+            for item in items {
+                guard let eventId = item["id"] as? String else { continue }
+                var desc = item["description"] as? String ?? ""
+                desc = desc.replacingOccurrences(of: "device=\(old)",
+                                                 with: "device=\(new)")
+                var ext = (item["extendedProperties"] as? [String: Any]) ?? [:]
+                var priv = (ext["private"] as? [String: String]) ?? [:]
+                priv["device"] = new
+                ext["private"] = priv
+                let patch: [String: Any] = ["description": desc,
+                                            "extendedProperties": ext]
+                let body = try? JSONSerialization.data(withJSONObject: patch)
+                let patchURL = URL(string:
+                    "https://www.googleapis.com/calendar/v3/calendars/\(encoded)/events/\(eventId)")!
+                let (patchStatus, _) = httpJSON(patchURL, method: "PATCH", body: body,
+                    headers: ["Authorization": "Bearer \(token)",
+                              "Content-Type": "application/json"])
+                if patchStatus == 200 { updated += 1 }
+                if patchStatus == 403 || patchStatus == 429 { return updated }
+            }
+        } while !pageToken.isEmpty
+    }
+    return updated
+}
+
 // MARK: - メニューバー
 
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
@@ -1030,6 +1080,8 @@ case "ios-devices":
             print("\(dir.lastPathComponent) 区間イベント\(events.count)件 最新: \(recent)")
         }
     }
+case "ios-rename":
+    print("更新: \(renameIOSDevices()) 件")
 case "ios-import":
     print("取り込み: \(importIOSBiome()) 件")
     print("送信済み: \(flush()) 件")
