@@ -57,7 +57,7 @@ public class MainActivity extends Activity {
         showPage(0);
         new Thread(() -> {
             java.util.List<Object[]> fetched = Store.calendarTodaySegments(this);
-            if (!fetched.isEmpty()) {
+            if (true) {
                 calendarSegments = fetched;
                 runOnUiThread(() -> {
                     pageToday.removeAllViews();
@@ -156,7 +156,7 @@ public class MainActivity extends Activity {
                 android.R.color.system_neutral1_900, true));
         pageToday.addView(deviceChips());
         java.util.List<Object[]> segments = currentSegments();
-        double[] hourly = new double[24];
+        double[][] hourly = new double[24][5];
         java.util.Map<String, Long> byApp = new java.util.HashMap<>();
         long totalMs = 0;
         for (Object[] segment : segments) {
@@ -166,7 +166,8 @@ public class MainActivity extends Activity {
             byApp.merge((String) segment[2], end - start, Long::sum);
             java.util.Calendar cal = java.util.Calendar.getInstance();
             cal.setTimeInMillis(start);
-            hourly[cal.get(java.util.Calendar.HOUR_OF_DAY)] += (end - start) / 60000.0;
+            hourly[cal.get(java.util.Calendar.HOUR_OF_DAY)]
+                    [categoryOf((String) segment[2])] += (end - start) / 60000.0;
         }
         LinearLayout hero = card(android.R.color.system_accent1_100);
         hero.addView(text("今日の合計", 14, android.R.color.system_accent1_900, false));
@@ -267,7 +268,7 @@ public class MainActivity extends Activity {
         icon.setGravity(Gravity.CENTER);
         GradientDrawable circle = new GradientDrawable();
         circle.setShape(GradientDrawable.OVAL);
-        circle.setColor(color(android.R.color.system_accent1_500));
+        circle.setColor(HourChartView.CATEGORY_COLORS[categoryOf(app)]);
         icon.setBackground(circle);
         icon.setLayoutParams(new LinearLayout.LayoutParams(dp(40), dp(40)));
         head.addView(icon);
@@ -279,7 +280,7 @@ public class MainActivity extends Activity {
         head.addView(text(formatDuration(ms), 15,
                 android.R.color.system_neutral1_600, false));
         row.addView(head);
-        View barTrack = new View(this);
+        FrameLayout barTrack = new FrameLayout(this);
         GradientDrawable track = new GradientDrawable();
         track.setCornerRadius(dp(4));
         track.setColor(color(android.R.color.system_neutral1_200));
@@ -289,6 +290,17 @@ public class MainActivity extends Activity {
         trackParams.topMargin = dp(8);
         trackParams.leftMargin = dp(52);
         barTrack.setLayoutParams(trackParams);
+        View barFill = new View(this);
+        GradientDrawable fill = new GradientDrawable();
+        fill.setCornerRadius(dp(4));
+        fill.setColor(HourChartView.CATEGORY_COLORS[categoryOf(app)]);
+        barFill.setBackground(fill);
+        barTrack.post(() -> {
+            int width = (int) (barTrack.getWidth() * ((double) ms / max));
+            barFill.setLayoutParams(new FrameLayout.LayoutParams(
+                    Math.max(width, dp(6)), dp(6)));
+        });
+        barTrack.addView(barFill);
         row.addView(barTrack);
         return row;
     }
@@ -351,7 +363,7 @@ public class MainActivity extends Activity {
             View dot = new View(this);
             GradientDrawable circle = new GradientDrawable();
             circle.setShape(GradientDrawable.OVAL);
-            circle.setColor(color(android.R.color.system_accent1_500));
+            circle.setColor(HourChartView.CATEGORY_COLORS[categoryOf((String) segment[2])]);
             dot.setBackground(circle);
             dot.setLayoutParams(new LinearLayout.LayoutParams(dp(10), dp(10)));
             row.addView(dot);
@@ -446,6 +458,19 @@ public class MainActivity extends Activity {
                 Uri.parse("https://now-dashboard.sato-t-5970.workers.dev/usage"))));
         cardLayout.addView(dashboard);
         pageSettings.addView(cardLayout);
+    }
+
+    static int categoryOf(String app) {
+        String a = app.toLowerCase();
+        if (a.contains("instagram") || a.contains("x.com") || a.equals("x")
+                || a.contains("twitter") || a.contains("threads")) return 0;
+        if (a.contains("youtube") || a.contains("netflix") || a.contains("twitch")) return 1;
+        if (a.contains("ghostty") || a.contains("code") || a.contains("github")
+                || a.contains("Muse") || a.contains("chatgpt") || a.contains("calendar")
+                || a.contains("カレンダー") || a.contains("docs") || a.contains("設定")) return 2;
+        if (a.contains("line") || a.contains("discord") || a.contains("slack")
+                || a.contains("メッセージ") || a.contains("mail")) return 3;
+        return 4;
     }
 
     private String formatDuration(long ms) {
