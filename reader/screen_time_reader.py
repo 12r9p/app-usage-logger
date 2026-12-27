@@ -248,6 +248,8 @@ def aggregate(segments, key):
 
 def build(items, start, end, args):
     segments, excluded = normalize(items, start, end, args.include_system, args.include_titles)
+    if getattr(args, "device", None):
+        segments = [s for s in segments if s["device"] == args.device]
     sessions = merge_sessions(segments, args.merge_gap_sec)
     shown = [s for s in sessions if s["minutes"] >= args.min_minutes]
     timeline = []
@@ -324,6 +326,7 @@ def main(argv=None):
     p.add_argument("--format", choices=["json", "md"], default="json")
     p.add_argument("--min-minutes", type=float, default=1.0, help="タイムラインに出す最小セッション分数")
     p.add_argument("--merge-gap-sec", type=int, default=120, help="同一アプリ断片を束ねる許容間隔（秒）")
+    p.add_argument("--device", help="デバイス名で絞る（例: mac）")
     p.add_argument("--include-system", action="store_true", help="Watch文字盤等のシステム系も含める")
     p.add_argument("--include-titles", action="store_true", help="ウィンドウタイトル/URLも出す（既定は出さない）")
     p.add_argument("--calendar-id", help="25 Screen Time のカレンダーID（既定はIDファイルから）")
