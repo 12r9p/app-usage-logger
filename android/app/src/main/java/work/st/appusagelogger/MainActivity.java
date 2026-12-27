@@ -1199,8 +1199,11 @@ public class MainActivity extends Activity {
                         circle.setColor(color(android.R.color.system_accent1_700));
                         date.setBackground(circle);
                         date.setTextColor(Color.WHITE);
-                        date.setWidth(dp(36));
-                        date.setHeight(dp(36));
+                        LinearLayout.LayoutParams dateParams =
+                                new LinearLayout.LayoutParams(dp(36), dp(36));
+                        dateParams.gravity = Gravity.CENTER_HORIZONTAL;
+                        date.setLayoutParams(dateParams);
+                        date.setGravity(Gravity.CENTER);
                     }
                     cell.addView(date);
                     cell.setLayoutParams(new LinearLayout.LayoutParams(0,
