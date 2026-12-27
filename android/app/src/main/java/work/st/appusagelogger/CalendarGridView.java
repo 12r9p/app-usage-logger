@@ -226,6 +226,26 @@ public class CalendarGridView extends View {
             canvas.drawLine(labelWidth, y, getWidth(), y, gridPaint);
             canvas.drawText(hour + ":00", 2, y + 4 * density, textPaint);
         }
+        // ズームに応じた分単位グリッド
+        int stepMin = hourHeightDp >= 3600 ? 1
+                : hourHeightDp >= 720 ? 5
+                : hourHeightDp >= 180 ? 15 : 0;
+        if (stepMin > 0) {
+            paint.setColor(0xFFB0B0B8);
+            paint.setAlpha(90);
+            paint.setStrokeWidth(density * 0.5f);
+            for (int min = 0; min <= 24 * 60; min += stepMin) {
+                if (min % 60 == 0) continue;
+                float y = min / 60f * hourHeight - scrollY;
+                if (y < 0 || y > getHeight()) continue;
+                canvas.drawLine(labelWidth, y, getWidth(), y, paint);
+                if (stepMin == 1 && min % 5 == 0) {
+                    canvas.drawText(String.format("%d:%02d", min / 60, min % 60),
+                            2, y + 4 * density, textPaint);
+                }
+            }
+            paint.setAlpha(255);
+        }
         for (int day = 0; day <= days; day++) {
             float x = labelWidth + day * columnWidth;
             canvas.drawLine(x, 0, x, getHeight(), gridPaint);
