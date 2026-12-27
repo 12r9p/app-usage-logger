@@ -35,7 +35,6 @@ public class CalendarGridView extends View {
 
     public CalendarGridView(Context context) {
         super(context);
-        setLayerType(LAYER_TYPE_SOFTWARE, null);
         float density = context.getResources().getDisplayMetrics().density;
         textPaint.setColor(context.getColor(android.R.color.system_neutral1_600));
         textPaint.setTextSize(10 * density);

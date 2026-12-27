@@ -883,6 +883,60 @@ public class MainActivity extends Activity {
                 .start();
     }
 
+    // チェックボックス付きモーダルボトムシート
+    private void showCheckboxSheet(String title, java.util.List<String> options,
+            java.util.Set<String> selected,
+            java.util.function.Consumer<java.util.Set<String>> onDone) {
+        android.app.Dialog dialog = new android.app.Dialog(this);
+        LinearLayout sheet = new LinearLayout(this);
+        sheet.setOrientation(LinearLayout.VERTICAL);
+        sheet.setPadding(dp(20), dp(12), dp(20), dp(24));
+        GradientDrawable bg = new GradientDrawable();
+        bg.setCornerRadii(new float[]{dp(28), dp(28), dp(28), dp(28), 0, 0, 0, 0});
+        bg.setColor(color(android.R.color.system_neutral1_50));
+        sheet.setBackground(bg);
+        sheet.addView(text(title, 18, android.R.color.system_neutral1_900, true));
+        java.util.Set<String> working = new java.util.HashSet<>(selected);
+        for (String option : options) {
+            android.widget.CheckBox check = new android.widget.CheckBox(this);
+            check.setText(option);
+            check.setTextSize(14.0f);
+            check.setTextColor(color(android.R.color.system_neutral1_900));
+            check.setChecked(working.isEmpty() || working.contains(option));
+            check.setPadding(dp(8), dp(10), dp(8), dp(10));
+            check.setOnCheckedChangeListener((button, checked) -> {
+                if (working.isEmpty()) working.addAll(options);
+                if (checked) working.add(option); else working.remove(option);
+            });
+            sheet.addView(check);
+        }
+        TextView done = new TextView(this);
+        done.setText("完了");
+        done.setGravity(Gravity.CENTER);
+        done.setTextSize(14.0f);
+        done.setPadding(0, dp(12), 0, dp(12));
+        GradientDrawable doneBg = new GradientDrawable();
+        doneBg.setCornerRadius(dp(24));
+        doneBg.setColor(color(android.R.color.system_accent1_600));
+        done.setBackground(doneBg);
+        done.setTextColor(Color.WHITE);
+        done.setOnClickListener(v -> {
+            dialog.dismiss();
+            onDone.accept(working);
+        });
+        sheet.addView(done);
+        dialog.setContentView(sheet);
+        android.view.Window window = dialog.getWindow();
+        if (window != null) {
+            window.setLayout(android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                    android.view.ViewGroup.LayoutParams.WRAP_CONTENT);
+            window.setGravity(Gravity.BOTTOM);
+            window.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(
+                    android.graphics.Color.TRANSPARENT));
+        }
+        dialog.show();
+    }
+
     private void showDeviceSheet() {
         java.util.Set<String> devices = new java.util.TreeSet<>();
         if (statsSegments != null) {
@@ -1148,15 +1202,13 @@ public class MainActivity extends Activity {
                         if (segment.length > 3) devices.add((String) segment[3]);
                     }
                 }
-                java.util.List<String> options = new java.util.ArrayList<>();
-                options.add("すべて");
-                options.addAll(devices);
-                showBottomSheet("デバイス", options, "すべて", selected -> {
-                    calendarDevices.clear();
-                    if (!"すべて".equals(selected)) calendarDevices.add(selected);
-                    pageCalendar.removeAllViews();
-                    buildCalendar();
-                });
+                showCheckboxSheet("デバイス",
+                        new java.util.ArrayList<>(devices), calendarDevices, selected -> {
+                            calendarDevices.clear();
+                            calendarDevices.addAll(selected);
+                            pageCalendar.removeAllViews();
+                            buildCalendar();
+                        });
             });
             controls.addView(deviceDropdown);
             pageCalendar.addView(controls);
