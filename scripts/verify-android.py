@@ -4,7 +4,7 @@ import pathlib, re, sys
 base = pathlib.Path(__file__).parent.parent / "android/app/src/main/java/work/st/appusagelogger"
 main = (base / "MainActivity.java").read_text()
 errors = []
-for field in re.findall(r"private LinearLayout ([^;]+);", main):
+for field in re.findall(r"private LinearLayout ((?:page\w+)(?:, page\w+)*);", main):
     for name in [n.strip() for n in field.split(",")]:
         if name.startswith("page") and f"{name} = page()" not in main:
             errors.append(f"ページ初期化漏れ: {name}")
