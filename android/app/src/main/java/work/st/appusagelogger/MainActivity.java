@@ -1538,11 +1538,18 @@ public class MainActivity extends Activity {
     private java.util.List<Object[]> currentSegments() {
         java.util.List<Object[]> source = calendarSegments != null
                 ? calendarSegments : Store.todaySegments(this);
-        if ("all".equals(selectedDevice)) return source;
         java.util.List<Object[]> filtered = new java.util.ArrayList<>();
         for (Object[] segment : source) {
+            // Web版と集計条件を揃える: 無操作2分以上を除く
+            if (segment.length > 9) {
+                try {
+                    if (Double.parseDouble((String) segment[9]) >= 120) continue;
+                } catch (NumberFormatException ignored) { }
+            }
             String device = segment.length > 3 ? (String) segment[3] : "android";
-            if (selectedDevice.equals(device)) filtered.add(segment);
+            if ("all".equals(selectedDevice) || selectedDevice.equals(device)) {
+                filtered.add(segment);
+            }
         }
         return filtered;
     }

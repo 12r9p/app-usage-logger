@@ -368,7 +368,8 @@ final class Store {
                                 fields.getOrDefault("battery", ""),
                                 fields.getOrDefault("app_id", ""),
                                 fields.getOrDefault("domain", ""),
-                                fields.getOrDefault("path", "")});
+                                fields.getOrDefault("path", ""),
+                                fields.getOrDefault("idle_sec", "0")});
                     }
                 }
                 pageToken = json.optString("nextPageToken", null);
