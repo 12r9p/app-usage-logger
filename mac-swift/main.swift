@@ -610,8 +610,29 @@ func importIOSBiome() -> Int {
     let iso = ISO8601DateFormatter()
     var count = 0
     var maxEnd = lastEnd
+    // sync.db DevicePeerからiCloud登録名を引く
+    var nameById: [String: String] = [:]
+    let syncPath = home.appendingPathComponent("Library/Biome/sync/sync.db").path
+    let proc = Process()
+    proc.executableURL = URL(fileURLWithPath: "/usr/bin/sqlite3")
+    proc.arguments = ["-readonly", "-separator", "\t", syncPath,
+        "SELECT device_identifier, name, model FROM DevicePeer;"]
+    let pipe = Pipe(); proc.standardOutput = pipe
+    if (try? proc.run()) != nil {
+        proc.waitUntilExit()
+        let out = String(data: pipe.fileHandleForReading.readDataToEndOfFile(),
+                         encoding: .utf8) ?? ""
+        for line in out.split(separator: "\n") {
+            let parts = line.split(separator: "\t", omittingEmptySubsequences: false)
+            if parts.count >= 2, !parts[1].isEmpty {
+                nameById[String(parts[0]).uppercased()] = String(parts[1])
+            }
+        }
+    }
     for deviceDir in devices {
-        let device = "ios-" + deviceDir.lastPathComponent.prefix(8).lowercased()
+        let uuid = deviceDir.lastPathComponent.uppercased()
+        let device = nameById[uuid]
+            ?? "ios-" + deviceDir.lastPathComponent.prefix(8).lowercased()
         guard let files = try? FileManager.default.contentsOfDirectory(
             at: deviceDir, includingPropertiesForKeys: nil) else { continue }
         var events: [FocusEvent] = []
@@ -967,9 +988,8 @@ case "ios-devices":
     let syncPath = home.appendingPathComponent("Library/Biome/sync/sync.db").path
     let process = Process()
     process.executableURL = URL(fileURLWithPath: "/usr/bin/sqlite3")
-    process.arguments = ["-readonly", syncPath,
-        ".tables",
-        "SELECT name, sql FROM sqlite_master WHERE type='table';"]
+    process.arguments = ["-readonly", "-separator", " | ", syncPath,
+        "SELECT device_identifier, name, model, me FROM DevicePeer;"]
     let pipe = Pipe(); process.standardOutput = pipe
     let errPipe = Pipe(); process.standardError = errPipe
     try? process.run(); process.waitUntilExit()
