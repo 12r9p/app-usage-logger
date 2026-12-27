@@ -280,6 +280,7 @@ def build(items, start, end, args):
         "by_app": aggregate(segments, "name"),
         "by_category": aggregate(segments, "category"),
         "by_device": aggregate(segments, "device"),
+        "by_domain": aggregate([s for s in segments if s["domain"]], "domain"),
         "gaps_over_30m": top_gaps(segments, start, min(end, dt.datetime.now(TZ))),
         "timeline": timeline,
     }
