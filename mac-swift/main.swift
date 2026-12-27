@@ -629,6 +629,11 @@ func importIOSBiome() -> Int {
             }
         }
     }
+    let namesURL = dataDir.appendingPathComponent("device-names.json")
+    if let data = try? Data(contentsOf: namesURL),
+       let obj = try? JSONSerialization.jsonObject(with: data) as? [String: String] {
+        for (k, v) in obj { nameById[k.uppercased()] = v }
+    }
     for deviceDir in devices {
         let uuid = deviceDir.lastPathComponent.uppercased()
         let device = nameById[uuid]
@@ -998,6 +1003,28 @@ case "ios-devices":
     let err = String(data: errPipe.fileHandleForReading.readDataToEndOfFile(),
                      encoding: .utf8) ?? ""
     if !err.isEmpty { print("エラー: \(err)") }
+    let remoteDir = home.appendingPathComponent(
+        "Library/Biome/streams/restricted/App.InFocus/remote")
+    if let dirs = try? FileManager.default.contentsOfDirectory(
+        at: remoteDir, includingPropertiesForKeys: nil) {
+        let fmt = DateFormatter(); fmt.dateFormat = "MM/dd HH:mm"
+        for dir in dirs.sorted(by: { $0.lastPathComponent < $1.lastPathComponent }) {
+            var events: [FocusEvent] = []
+            if let files = try? FileManager.default.contentsOfDirectory(
+                at: dir, includingPropertiesForKeys: nil) {
+                for file in files {
+                    if let data = try? Data(contentsOf: file) {
+                        events.append(contentsOf: parseSEGB(data))
+                    }
+                }
+            }
+            events.sort { $0.time > $1.time }
+            let recent = events.prefix(5).map {
+                "\(fmt.string(from: Date(timeIntervalSince1970: $0.time))) \($0.bundle)"
+            }.joined(separator: ", ")
+            print("\(dir.lastPathComponent) 区間イベント\(events.count)件 最新: \(recent)")
+        }
+    }
 case "ios-import":
     print("取り込み: \(importIOSBiome()) 件")
     print("送信済み: \(flush()) 件")
