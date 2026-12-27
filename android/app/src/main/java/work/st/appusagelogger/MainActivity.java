@@ -147,6 +147,15 @@ public class MainActivity extends Activity {
     }
 
     private int color(int id) { return getColor(id); }
+    private void ripple(View view) {
+        android.content.res.ColorStateList rippleColor =
+                android.content.res.ColorStateList.valueOf(
+                        color(android.R.color.system_accent1_200));
+        view.setForeground(new android.graphics.drawable.RippleDrawable(
+                rippleColor, null, null));
+        view.setClickable(true);
+    }
+
     private int dp(float value) { return (int) (value * density * 0.75f); }
 
     private LinearLayout page() {
@@ -510,7 +519,8 @@ public class MainActivity extends Activity {
                     LinearLayout.LayoutParams.WRAP_CONTENT);
             params.rightMargin = dp(8);
             chip.setLayoutParams(params);
-            chip.setOnClickListener(v -> {
+            ripple(chip);
+        chip.setOnClickListener(v -> {
                 statsDays = days;
                 statsFromMs = 0;
                 statsToMs = 0;
@@ -532,6 +542,7 @@ public class MainActivity extends Activity {
         filterBg.setColor(color(android.R.color.system_neutral1_100));
         filterButton.setBackground(filterBg);
         filterButton.setTextColor(color(android.R.color.system_neutral1_900));
+        ripple(filterButton);
         filterButton.setOnClickListener(v -> showSearchDialog());
         periodRow.addView(filterButton);
         TextView exportButton = new TextView(this);
@@ -543,6 +554,7 @@ public class MainActivity extends Activity {
         exportBg.setColor(color(android.R.color.system_neutral1_100));
         exportButton.setBackground(exportBg);
         exportButton.setTextColor(color(android.R.color.system_neutral1_900));
+        ripple(exportButton);
         exportButton.setOnClickListener(v -> showExportDialog());
         LinearLayout.LayoutParams exportParams = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT,
@@ -559,6 +571,7 @@ public class MainActivity extends Activity {
         deviceBg.setColor(color(android.R.color.system_neutral1_100));
         deviceButton.setBackground(deviceBg);
         deviceButton.setTextColor(color(android.R.color.system_neutral1_900));
+        ripple(deviceButton);
         deviceButton.setOnClickListener(v -> showDeviceSheet());
         LinearLayout.LayoutParams deviceParams = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT,
@@ -575,6 +588,7 @@ public class MainActivity extends Activity {
         rangeBg.setColor(color(android.R.color.system_neutral1_100));
         rangeButton.setBackground(rangeBg);
         rangeButton.setTextColor(color(android.R.color.system_neutral1_900));
+        ripple(rangeButton);
         rangeButton.setOnClickListener(v -> showRangeSheet());
         LinearLayout.LayoutParams rangeParams = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT,
@@ -1359,7 +1373,8 @@ public class MainActivity extends Activity {
                     LinearLayout.LayoutParams.WRAP_CONTENT);
             params.rightMargin = dp(8);
             chip.setLayoutParams(params);
-            chip.setOnClickListener(v -> {
+            ripple(chip);
+        chip.setOnClickListener(v -> {
                 selectedDevice = option;
                 rebuildPages();
             });
