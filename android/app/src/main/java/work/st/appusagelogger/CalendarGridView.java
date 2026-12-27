@@ -36,8 +36,15 @@ public class CalendarGridView extends View {
         scaleDetector = new ScaleGestureDetector(context,
                 new ScaleGestureDetector.SimpleOnScaleGestureListener() {
                     @Override public boolean onScale(ScaleGestureDetector detector) {
+                        float density = getResources().getDisplayMetrics().density;
+                        float focalY = detector.getFocusY();
+                        float hourAtFocal = (scrollY + focalY) / (hourHeightDp * density);
                         hourHeightDp = Math.max(24f, Math.min(160f,
                                 hourHeightDp * detector.getScaleFactor()));
+                        scrollY = hourAtFocal * hourHeightDp * density - focalY;
+                        float contentHeight = 24 * hourHeightDp * density;
+                        scrollY = Math.max(0, Math.min(scrollY,
+                                Math.max(0, contentHeight - getHeight())));
                         invalidate();
                         return true;
                     }
