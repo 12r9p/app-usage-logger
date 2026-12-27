@@ -1217,6 +1217,8 @@ public class MainActivity extends Activity {
             gridView.setLayoutParams(new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT, dp(640)));
             pageCalendar.addView(gridView);
+            gridView.postDelayed(gridView::invalidate, 100);
+            gridView.postDelayed(gridView::invalidate, 500);
         }
     }
 
@@ -1498,6 +1500,9 @@ public class MainActivity extends Activity {
         LinearLayout cardLayout = card(android.R.color.system_neutral1_100);
         cardLayout.addView(text("集中モードとバッテリー", 18,
                 android.R.color.system_neutral1_900, true));
+        FocusBandView band = new FocusBandView(this);
+        band.setSegments(segments);
+        cardLayout.addView(band);
         if (focus.isEmpty()) {
             cardLayout.addView(text("集中モードの記録なし", 15,
                     android.R.color.system_neutral1_600, false));
