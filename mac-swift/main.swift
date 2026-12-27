@@ -962,6 +962,22 @@ case "ios-check":
         print("デバイスID | 区間数 | 最新")
         print(out)
     }
+case "ios-devices":
+    // Biome sync.dbからデバイス名を探す
+    let syncPath = home.appendingPathComponent("Library/Biome/sync/sync.db").path
+    let process = Process()
+    process.executableURL = URL(fileURLWithPath: "/usr/bin/sqlite3")
+    process.arguments = ["-readonly", syncPath,
+        ".tables",
+        "SELECT name, sql FROM sqlite_master WHERE type='table';"]
+    let pipe = Pipe(); process.standardOutput = pipe
+    let errPipe = Pipe(); process.standardError = errPipe
+    try? process.run(); process.waitUntilExit()
+    print(String(data: pipe.fileHandleForReading.readDataToEndOfFile(),
+                 encoding: .utf8) ?? "")
+    let err = String(data: errPipe.fileHandleForReading.readDataToEndOfFile(),
+                     encoding: .utf8) ?? ""
+    if !err.isEmpty { print("エラー: \(err)") }
 case "ios-import":
     print("取り込み: \(importIOSBiome()) 件")
     print("送信済み: \(flush()) 件")
