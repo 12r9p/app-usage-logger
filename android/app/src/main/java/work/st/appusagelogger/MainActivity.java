@@ -1130,47 +1130,51 @@ public class MainActivity extends Activity {
         java.util.List<Object[]> source = statsSegments != null
                 ? statsSegments : currentSegments();
         long total = 0;
-        double[] hourly = new double[24];
+        long longest = 0;
+        int sessions = 0;
+        double[][] hourly = new double[24][6];
         java.util.Map<String, Long> paths = new java.util.HashMap<>();
+        java.util.Map<String, Long> devices = new java.util.HashMap<>();
+        double[] weekday = new double[7];
+        int category = categoryOf(app);
         for (Object[] segment : source) {
             if (!app.equals(segment[2])) continue;
             long duration = (Long) segment[1] - (Long) segment[0];
             total += duration;
+            longest = Math.max(longest, duration);
+            sessions++;
             java.util.Calendar cal = java.util.Calendar.getInstance();
             cal.setTimeInMillis((Long) segment[0]);
-            hourly[cal.get(java.util.Calendar.HOUR_OF_DAY)] += duration / 60000.0;
+            hourly[cal.get(java.util.Calendar.HOUR_OF_DAY)][category]
+                    += duration / 60000.0;
+            weekday[cal.get(java.util.Calendar.DAY_OF_WEEK) - 1]
+                    += duration / 60000.0;
+            String device = segment.length > 3 ? (String) segment[3] : "android";
+            devices.merge(device, duration, Long::sum);
             String path = segment.length > 8 && !((String) segment[8]).isEmpty()
                     ? (String) segment[8]
                     : segment.length > 7 ? (String) segment[7] : "";
             if (!path.isEmpty()) paths.merge(path, duration, Long::sum);
         }
         int peakHour = 0;
-        for (int h = 1; h < 24; h++) if (hourly[h] > hourly[peakHour]) peakHour = h;
-        StringBuilder message = new StringBuilder();
-        message.append("合計 ").append(formatDuration(total)).append("\n");
-        message.append("よく使う時間帯 ").append(peakHour).append("時台\n");
-        paths.entrySet().stream()
-                .sorted((a, b) -> Long.compare(b.getValue(), a.getValue()))
-                .limit(6)
-                .forEach(e -> message.append(e.getKey()).append("  ")
-                        .append(formatDuration(e.getValue())).append("\n"));
-        // 右からスライドインする詳細画面
+        for (int h = 1; h < 24; h++) {
+            if (hourly[h][category] > hourly[peakHour][category]) peakHour = h;
+        }
+        // 全画面の詳細画面
         android.widget.FrameLayout overlay = new android.widget.FrameLayout(this);
-        overlay.setBackgroundColor(0x66000000);
+        overlay.setBackgroundColor(color(android.R.color.system_neutral1_50));
+        android.widget.ScrollView scroll = new android.widget.ScrollView(this);
         LinearLayout panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setPadding(dp(20), dp(24), dp(20), dp(24));
-        panel.setBackgroundColor(color(android.R.color.system_neutral1_50));
-        android.widget.FrameLayout.LayoutParams panelParams =
-                new android.widget.FrameLayout.LayoutParams(
-                        (int) (getResources().getDisplayMetrics().widthPixels * 0.88),
-                        android.widget.FrameLayout.LayoutParams.MATCH_PARENT);
-        panelParams.gravity = Gravity.END;
-        panel.setLayoutParams(panelParams);
+        panel.setPadding(dp(20), dp(24), dp(20), dp(40));
+        scroll.addView(panel);
+        overlay.addView(scroll, new android.widget.FrameLayout.LayoutParams(
+                android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
+                android.widget.FrameLayout.LayoutParams.MATCH_PARENT));
         TextView close = text("← 戻る", 15,
                 android.R.color.system_accent1_900, true);
         close.setOnClickListener(v -> {
-            panel.animate().translationX(panel.getWidth()).setDuration(220)
+            overlay.animate().translationX(overlay.getWidth()).setDuration(220)
                     .withEndAction(() -> {
                         if (overlay.getParent() != null) {
                             ((android.view.ViewGroup) overlay.getParent())
@@ -1179,31 +1183,79 @@ public class MainActivity extends Activity {
                     }).start();
         });
         panel.addView(close);
-        panel.addView(text(app, 24, android.R.color.system_neutral1_900, true));
-        panel.addView(text("合計 " + formatDuration(total)
-                + "　よく使う時間帯 " + peakHour + "時台", 15,
+        panel.addView(text(app, 26, android.R.color.system_neutral1_900, true));
+        panel.addView(text("合計 " + formatDuration(total), 20,
+                android.R.color.system_neutral1_900, true));
+        // 合計グラフと同じ形の時間帯グラフ
+        HourChartView hourChart = new HourChartView(this);
+        hourChart.setMinutes(hourly);
+        panel.addView(hourChart);
+        // 違う視点のデータ
+        LinearLayout statsCard = card(android.R.color.system_neutral1_100);
+        statsCard.addView(text("詳細", 16,
+                android.R.color.system_neutral1_900, true));
+        statsCard.addView(text("よく使う時間帯　" + peakHour + "時台", 14,
                 android.R.color.system_neutral1_900, false));
-        java.util.List<Object[]> hourRows = new java.util.ArrayList<>();
-        for (int h = 0; h < 24; h++) {
-            hourRows.add(new Object[]{h + "時", hourly[h],
-                    HourChartView.CATEGORY_COLORS[categoryOf(app)]});
+        statsCard.addView(text("セッション数　" + sessions + "回", 14,
+                android.R.color.system_neutral1_900, false));
+        statsCard.addView(text("平均　"
+                + formatDuration(sessions > 0 ? total / sessions : 0), 14,
+                android.R.color.system_neutral1_900, false));
+        statsCard.addView(text("最長　" + formatDuration(longest), 14,
+                android.R.color.system_neutral1_900, false));
+        panel.addView(statsCard);
+        if (!devices.isEmpty()) {
+            LinearLayout deviceCard = card(android.R.color.system_neutral1_100);
+            deviceCard.addView(text("デバイス別", 16,
+                    android.R.color.system_neutral1_900, true));
+            java.util.List<Object[]> rows = new java.util.ArrayList<>();
+            devices.entrySet().stream()
+                    .sorted((a, b) -> Long.compare(b.getValue(), a.getValue()))
+                    .forEach(e -> rows.add(new Object[]{e.getKey(),
+                            e.getValue() / 60000.0,
+                            HourChartView.CATEGORY_COLORS[category],
+                            formatDuration(e.getValue())}));
+            BarChartView bars = new BarChartView(this);
+            bars.setRows(rows);
+            deviceCard.addView(bars);
+            panel.addView(deviceCard);
         }
-        BarChartView hourBars = new BarChartView(this);
-        hourBars.setRows(hourRows);
-        panel.addView(hourBars);
-        if (!message.toString().isEmpty()) {
-            panel.addView(text(message.toString(), 14,
-                    android.R.color.system_neutral1_900, false));
+        LinearLayout weekdayCard = card(android.R.color.system_neutral1_100);
+        weekdayCard.addView(text("曜日別", 16,
+                android.R.color.system_neutral1_900, true));
+        String[] weekdayNames = {"日", "月", "火", "水", "木", "金", "土"};
+        java.util.List<Object[]> weekdayRows = new java.util.ArrayList<>();
+        for (int i = 0; i < 7; i++) {
+            weekdayRows.add(new Object[]{weekdayNames[i], weekday[i],
+                    HourChartView.CATEGORY_COLORS[category]});
         }
-        overlay.addView(panel);
-        overlay.setOnClickListener(v -> close.callOnClick());
-        panel.setOnClickListener(v -> { });
+        BarChartView weekdayBars = new BarChartView(this);
+        weekdayBars.setRows(weekdayRows);
+        weekdayCard.addView(weekdayBars);
+        panel.addView(weekdayCard);
+        if (!paths.isEmpty()) {
+            LinearLayout pathCard = card(android.R.color.system_neutral1_100);
+            pathCard.addView(text("ドメイン・パス別", 16,
+                    android.R.color.system_neutral1_900, true));
+            java.util.List<Object[]> rows = new java.util.ArrayList<>();
+            paths.entrySet().stream()
+                    .sorted((a, b) -> Long.compare(b.getValue(), a.getValue()))
+                    .limit(8)
+                    .forEach(e -> rows.add(new Object[]{e.getKey(),
+                            e.getValue() / 60000.0,
+                            HourChartView.CATEGORY_COLORS[category],
+                            formatDuration(e.getValue())}));
+            BarChartView bars = new BarChartView(this);
+            bars.setRows(rows);
+            pathCard.addView(bars);
+            panel.addView(pathCard);
+        }
         android.view.ViewGroup rootLayout =
                 (android.view.ViewGroup) getWindow().getDecorView();
         rootLayout.addView(overlay);
-        panel.post(() -> {
-            panel.setTranslationX(panel.getWidth());
-            panel.animate().translationX(0).setDuration(260)
+        overlay.post(() -> {
+            overlay.setTranslationX(overlay.getWidth());
+            overlay.animate().translationX(0).setDuration(260)
                     .setInterpolator(new android.view.animation.DecelerateInterpolator())
                     .start();
         });
