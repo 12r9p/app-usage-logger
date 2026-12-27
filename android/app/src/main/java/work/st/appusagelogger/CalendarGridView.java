@@ -17,6 +17,9 @@ public class CalendarGridView extends View {
     private float hourHeightDp = 56f;
     private float scrollY = 0f;
     private float lastTouchY;
+    private float downX;
+    private float downY;
+    public java.util.function.Consumer<Object[]> onSegmentTap;
     private final ScaleGestureDetector scaleDetector;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint textPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -48,12 +51,46 @@ public class CalendarGridView extends View {
     }
 
     @Override public boolean onTouchEvent(MotionEvent event) {
+        if (getParent() != null) {
+            getParent().requestDisallowInterceptTouchEvent(true);
+        }
         scaleDetector.onTouchEvent(event);
         float density = getResources().getDisplayMetrics().density;
         float contentHeight = 24 * hourHeightDp * density;
         switch (event.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
                 lastTouchY = event.getY();
+                downX = event.getX();
+                downY = event.getY();
+                break;
+            case MotionEvent.ACTION_UP:
+                if (Math.abs(event.getX() - downX) < 12
+                        && Math.abs(event.getY() - downY) < 12
+                        && onSegmentTap != null && segments != null) {
+                    float density2 = getResources().getDisplayMetrics().density;
+                    float hourHeight2 = hourHeightDp * density2;
+                    float labelWidth2 = 36 * density2;
+                    float columnWidth2 = (getWidth() - labelWidth2) / days;
+                    for (Object[] segment : segments) {
+                        long start = (Long) segment[0];
+                        long end = (Long) segment[1];
+                        int dayIndex = (int) ((start - rangeStartMs) / 86400000L);
+                        if (dayIndex < 0 || dayIndex >= days) continue;
+                        java.util.Calendar cal = java.util.Calendar.getInstance();
+                        cal.setTimeInMillis(start);
+                        float startHour = cal.get(java.util.Calendar.HOUR_OF_DAY)
+                                + cal.get(java.util.Calendar.MINUTE) / 60f;
+                        float left = labelWidth2 + dayIndex * columnWidth2;
+                        float top = startHour * hourHeight2 - scrollY;
+                        float height = Math.max((end - start) / 3600000f * hourHeight2,
+                                8 * density2);
+                        if (event.getX() >= left && event.getX() <= left + columnWidth2
+                                && event.getY() >= top && event.getY() <= top + height) {
+                            onSegmentTap.accept(segment);
+                            break;
+                        }
+                    }
+                }
                 break;
             case MotionEvent.ACTION_MOVE:
                 if (!scaleDetector.isInProgress()) {
@@ -86,6 +123,22 @@ public class CalendarGridView extends View {
         for (int day = 0; day <= days; day++) {
             float x = labelWidth + day * columnWidth;
             canvas.drawLine(x, 0, x, getHeight(), gridPaint);
+        }
+        // 現在時刻の赤いバー
+        {
+            java.util.Calendar now = java.util.Calendar.getInstance();
+            long todayStart = rangeStartMs;
+            int nowDay = (int) ((now.getTimeInMillis() - todayStart) / 86400000L);
+            if (nowDay >= 0 && nowDay < days) {
+                float nowHour = now.get(java.util.Calendar.HOUR_OF_DAY)
+                        + now.get(java.util.Calendar.MINUTE) / 60f;
+                float y = nowHour * hourHeight - scrollY;
+                paint.setColor(0xFFFF3B30);
+                paint.setAlpha(255);
+                float x0 = labelWidth + nowDay * columnWidth;
+                canvas.drawRect(new RectF(x0, y - density, x0 + columnWidth, y + density), paint);
+                canvas.drawCircle(x0, y, 4 * density, paint);
+            }
         }
         if (segments == null) return;
         for (Object[] segment : segments) {

@@ -1033,10 +1033,45 @@ public class MainActivity extends Activity {
     }
 
     private int calendarDays = 1;
+    private final java.util.Set<String> calendarDevices = new java.util.HashSet<>();
     private java.util.List<Object[]> calendarPageSegments;
 
     private void buildCalendar() {
         pageCalendar.addView(headerRow("カレンダー"));
+        {
+            java.util.Set<String> devices = new java.util.TreeSet<>();
+            if (calendarPageSegments != null) {
+                for (Object[] segment : calendarPageSegments) {
+                    if (segment.length > 3) devices.add((String) segment[3]);
+                }
+            }
+            LinearLayout deviceRow = new LinearLayout(this);
+            deviceRow.setOrientation(LinearLayout.HORIZONTAL);
+            for (String device : devices) {
+                android.widget.CheckBox check = new android.widget.CheckBox(this);
+                check.setText(device);
+                check.setTextSize(11.0f);
+                check.setChecked(calendarDevices.isEmpty()
+                        || calendarDevices.contains(device));
+                check.setOnCheckedChangeListener((button, checked) -> {
+                    if (calendarDevices.isEmpty()) calendarDevices.addAll(devices);
+                    if (checked) calendarDevices.add(device);
+                    else calendarDevices.remove(device);
+                    pageCalendar.removeAllViews();
+                    buildCalendar();
+                });
+                deviceRow.addView(check);
+            }
+            android.widget.HorizontalScrollView deviceScroll =
+                    new android.widget.HorizontalScrollView(this);
+            deviceScroll.setHorizontalScrollBarEnabled(false);
+            deviceScroll.setOnTouchListener((v, event) -> {
+                v.getParent().requestDisallowInterceptTouchEvent(true);
+                return false;
+            });
+            deviceScroll.addView(deviceRow);
+            pageCalendar.addView(deviceScroll);
+        }
         LinearLayout segmented = new LinearLayout(this);
         segmented.setOrientation(LinearLayout.HORIZONTAL);
         segmented.setPadding(0, dp(12), 0, dp(8));
@@ -1112,7 +1147,29 @@ public class MainActivity extends Activity {
             pageCalendar.addView(grid);
         } else {
             CalendarGridView gridView = new CalendarGridView(this);
-            gridView.setData(calendarPageSegments, rangeStart, calendarDays);
+            java.util.List<Object[]> filtered = new java.util.ArrayList<>();
+            if (calendarPageSegments != null) {
+                for (Object[] segment : calendarPageSegments) {
+                    String device = segment.length > 3 ? (String) segment[3] : "android";
+                    if (calendarDevices.isEmpty() || calendarDevices.contains(device)) {
+                        filtered.add(segment);
+                    }
+                }
+            }
+            gridView.setData(filtered, rangeStart, calendarDays);
+            gridView.onSegmentTap = segment -> {
+                java.text.SimpleDateFormat format =
+                        new java.text.SimpleDateFormat("M/d HH:mm", java.util.Locale.JAPAN);
+                long minutes = ((Long) segment[1] - (Long) segment[0]) / 60000;
+                new android.app.AlertDialog.Builder(this)
+                        .setTitle((String) segment[2])
+                        .setMessage(format.format(new java.util.Date((Long) segment[0]))
+                                + " 〜 " + format.format(new java.util.Date((Long) segment[1]))
+                                + "\n" + minutes + "分"
+                                + (segment.length > 3 ? "\n" + segment[3] : ""))
+                        .setPositiveButton("閉じる", null)
+                        .show();
+            };
             gridView.setLayoutParams(new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT, dp(640)));
             pageCalendar.addView(gridView);
