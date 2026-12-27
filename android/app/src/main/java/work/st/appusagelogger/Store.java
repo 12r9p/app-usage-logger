@@ -282,6 +282,61 @@ final class Store {
         return result;
     }
 
+    // カレンダーから今日の区間を読む: [開始ms, 終了ms, アプリ名, デバイス]
+    static java.util.List<Object[]> calendarTodaySegments(Context context) {
+        java.util.List<Object[]> result = new java.util.ArrayList<>();
+        try {
+            String token = accessToken(context);
+            String calendarId = prefs(context).getString("calendar_id", "");
+            java.util.Calendar cal = java.util.Calendar.getInstance();
+            cal.set(java.util.Calendar.HOUR_OF_DAY, 0);
+            cal.set(java.util.Calendar.MINUTE, 0);
+            cal.set(java.util.Calendar.SECOND, 0);
+            cal.set(java.util.Calendar.MILLISECOND, 0);
+            String timeMin = Instant.ofEpochMilli(cal.getTimeInMillis()).toString();
+            String timeMax = Instant.ofEpochMilli(
+                    cal.getTimeInMillis() + 86400000L).toString();
+            String pageToken = null;
+            do {
+                String url = "https://www.googleapis.com/calendar/v3/calendars/"
+                        + URLEncoder.encode(calendarId, "UTF-8") + "/events"
+                        + "?singleEvents=true&orderBy=startTime&maxResults=2500"
+                        + "&timeMin=" + URLEncoder.encode(timeMin, "UTF-8")
+                        + "&timeMax=" + URLEncoder.encode(timeMax, "UTF-8")
+                        + (pageToken == null ? ""
+                                : "&pageToken=" + URLEncoder.encode(pageToken, "UTF-8"));
+                HttpResult response = http(url, null, null, token);
+                if (response.status != 200) break;
+                JSONObject json = new JSONObject(response.body);
+                org.json.JSONArray items = json.optJSONArray("items");
+                if (items != null) {
+                    for (int i = 0; i < items.length(); i++) {
+                        JSONObject event = items.getJSONObject(i);
+                        String description = event.optString("description", "");
+                        java.util.Map<String, String> fields = new java.util.HashMap<>();
+                        for (String line : description.split("\n")) {
+                            int eq = line.indexOf('=');
+                            if (eq > 0) fields.put(line.substring(0, eq), line.substring(eq + 1));
+                        }
+                        if ("com.android.systemui".equals(fields.get("app_id"))) continue;
+                        long start = Instant.parse(event.getJSONObject("start")
+                                .getString("dateTime")).toEpochMilli();
+                        long end = Instant.parse(event.getJSONObject("end")
+                                .getString("dateTime")).toEpochMilli();
+                        result.add(new Object[]{start, end,
+                                event.optString("summary", "?"),
+                                fields.getOrDefault("device", "不明")});
+                    }
+                }
+                pageToken = json.optString("nextPageToken", null);
+            } while (pageToken != null);
+        } catch (Exception e) {
+            Log.e(TAG, "カレンダー読み取り失敗", e);
+        }
+        result.sort((a, b) -> Long.compare((Long) a[0], (Long) b[0]));
+        return result;
+    }
+
     static String lastFlushResult(Context context) {
         return prefs(context).getString("last_flush_result", "未送信");
     }

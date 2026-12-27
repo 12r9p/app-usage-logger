@@ -25,6 +25,8 @@ public class MainActivity extends Activity {
     private LinearLayout pageToday, pageTimeline, pageSettings;
     private TextView[] navLabels;
     private float density;
+    private java.util.List<Object[]> calendarSegments;
+    private String selectedDevice = "all";
 
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -53,6 +55,18 @@ public class MainActivity extends Activity {
         buildTimeline();
         buildSettings();
         showPage(0);
+        new Thread(() -> {
+            java.util.List<Object[]> fetched = Store.calendarTodaySegments(this);
+            if (!fetched.isEmpty()) {
+                calendarSegments = fetched;
+                runOnUiThread(() -> {
+                    pageToday.removeAllViews();
+                    pageTimeline.removeAllViews();
+                    buildToday();
+                    buildTimeline();
+                });
+            }
+        }).start();
     }
 
     private int color(int id) { return getColor(id); }
@@ -140,7 +154,8 @@ public class MainActivity extends Activity {
     private void buildToday() {
         pageToday.addView(text("スクリーンタイム", 28,
                 android.R.color.system_neutral1_900, true));
-        java.util.List<Object[]> segments = Store.todaySegments(this);
+        pageToday.addView(deviceChips());
+        java.util.List<Object[]> segments = currentSegments();
         double[] hourly = new double[24];
         java.util.Map<String, Long> byApp = new java.util.HashMap<>();
         long totalMs = 0;
@@ -181,6 +196,61 @@ public class MainActivity extends Activity {
         }
         pageToday.addView(rankingCard);
         pageToday.addView(statusCard());
+    }
+
+    private java.util.List<Object[]> currentSegments() {
+        java.util.List<Object[]> source = calendarSegments != null
+                ? calendarSegments : Store.todaySegments(this);
+        if ("all".equals(selectedDevice)) return source;
+        java.util.List<Object[]> filtered = new java.util.ArrayList<>();
+        for (Object[] segment : source) {
+            String device = segment.length > 3 ? (String) segment[3] : "android";
+            if (selectedDevice.equals(device)) filtered.add(segment);
+        }
+        return filtered;
+    }
+
+    private LinearLayout deviceChips() {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setPadding(0, dp(12), 0, 0);
+        java.util.Set<String> devices = new java.util.TreeSet<>();
+        if (calendarSegments != null) {
+            for (Object[] segment : calendarSegments) {
+                if (segment.length > 3) devices.add((String) segment[3]);
+            }
+        }
+        java.util.List<String> options = new java.util.ArrayList<>();
+        options.add("all");
+        options.addAll(devices);
+        for (String option : options) {
+            TextView chip = new TextView(this);
+            chip.setText("all".equals(option) ? "すべて" : option);
+            chip.setTextSize(13);
+            chip.setPadding(dp(14), dp(7), dp(14), dp(7));
+            GradientDrawable bg = new GradientDrawable();
+            bg.setCornerRadius(dp(18));
+            boolean active = option.equals(selectedDevice);
+            bg.setColor(color(active ? android.R.color.system_accent1_600
+                    : android.R.color.system_neutral1_100));
+            chip.setBackground(bg);
+            chip.setTextColor(active ? Color.WHITE
+                    : color(android.R.color.system_neutral1_900));
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT);
+            params.rightMargin = dp(8);
+            chip.setLayoutParams(params);
+            chip.setOnClickListener(v -> {
+                selectedDevice = option;
+                pageToday.removeAllViews();
+                pageTimeline.removeAllViews();
+                buildToday();
+                buildTimeline();
+            });
+            row.addView(chip);
+        }
+        return row;
     }
 
     private LinearLayout appRow(String app, long ms, long max) {
@@ -261,7 +331,7 @@ public class MainActivity extends Activity {
     private void buildTimeline() {
         pageTimeline.addView(text("タイムライン", 28,
                 android.R.color.system_neutral1_900, true));
-        java.util.List<Object[]> segments = Store.todaySegments(this);
+        java.util.List<Object[]> segments = currentSegments();
         java.text.SimpleDateFormat timeFormat =
                 new java.text.SimpleDateFormat("HH:mm", java.util.Locale.JAPAN);
         LinearLayout cardLayout = card(android.R.color.system_neutral1_100);
@@ -302,7 +372,7 @@ public class MainActivity extends Activity {
         Button button = new Button(this);
         button.setText(label);
         button.setAllCaps(false);
-        button.setTextSize(16);
+        button.setTextSize(15);
         GradientDrawable bg = new GradientDrawable();
         bg.setCornerRadius(dp(28));
         bg.setColor(filled ? color(android.R.color.system_accent1_600)
@@ -311,7 +381,7 @@ public class MainActivity extends Activity {
         button.setTextColor(filled ? Color.WHITE
                 : color(android.R.color.system_accent1_900));
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(56));
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(48));
         params.topMargin = dp(12);
         button.setLayoutParams(params);
         return button;
