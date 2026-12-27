@@ -39,7 +39,7 @@ public class CalendarGridView extends View {
                         float density = getResources().getDisplayMetrics().density;
                         float focalY = detector.getFocusY();
                         float hourAtFocal = (scrollY + focalY) / (hourHeightDp * density);
-                        hourHeightDp = Math.max(24f, Math.min(160f,
+                        hourHeightDp = Math.max(10f, Math.min(360f,
                                 hourHeightDp * detector.getScaleFactor()));
                         scrollY = hourAtFocal * hourHeightDp * density - focalY;
                         float contentHeight = 24 * hourHeightDp * density;

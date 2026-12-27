@@ -96,6 +96,7 @@ public class MainActivity extends Activity {
                 android.R.attr.progressBarStyleHorizontal);
         progressBar.setIndeterminate(true);
         progressBar.setVisibility(View.GONE);
+        progressBar.setIndeterminate(true);
         root.addView(progressBar);
         root.addView(pages);
         root.addView(bottomNav());
@@ -1147,6 +1148,31 @@ public class MainActivity extends Activity {
             }
             pageCalendar.addView(grid);
         } else {
+            {
+                java.util.Set<String> legendDevices = new java.util.TreeSet<>();
+                if (calendarPageSegments != null) {
+                    for (Object[] segment : calendarPageSegments) {
+                        String device = segment.length > 3
+                                ? (String) segment[3] : "android";
+                        if (calendarDevices.isEmpty()
+                                || calendarDevices.contains(device)) {
+                            legendDevices.add(device);
+                        }
+                    }
+                }
+                LinearLayout legend = new LinearLayout(this);
+                legend.setOrientation(LinearLayout.HORIZONTAL);
+                legend.setPadding(dp(36), 0, 0, dp(4));
+                for (String device : legendDevices) {
+                    TextView label = text(device, 10,
+                            android.R.color.system_neutral1_900, true);
+                    label.setGravity(Gravity.CENTER);
+                    label.setLayoutParams(new LinearLayout.LayoutParams(0,
+                            LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+                    legend.addView(label);
+                }
+                pageCalendar.addView(legend);
+            }
             CalendarGridView gridView = new CalendarGridView(this);
             java.util.List<Object[]> filtered = new java.util.ArrayList<>();
             if (calendarPageSegments != null) {
