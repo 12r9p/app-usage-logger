@@ -424,7 +424,7 @@ func importIOS() -> Int {
     }
     let cocoaSince = lastEnd - 978307200
     let query = """
-    SELECT o.ZVALUESTRING, o.ZSTARTDATE, o.ZENDDATE, s.ZDEVICEMODEL
+    SELECT o.ZVALUESTRING, o.ZSTARTDATE, o.ZENDDATE, s.ZDEVICEID
     FROM ZOBJECT o LEFT JOIN ZSOURCE s ON o.ZSOURCE = s.Z_PK
     WHERE o.ZSTREAMNAME IN ('/app/usage', '/app/inFocus')
       AND o.ZENDDATE > \(cocoaSince)
@@ -453,9 +453,8 @@ func importIOS() -> Int {
               endCocoa > startCocoa else { continue }
         let app = String(parts[0])
         if app.isEmpty { continue }
-        let model = parts.count > 3 ? String(parts[3]).lowercased() : ""
-        let device = model.contains("ipad") ? "ipad"
-            : model.contains("watch") ? "apple-watch" : "iphone"
+        let deviceId = parts.count > 3 ? String(parts[3]) : ""
+        let device = deviceId.isEmpty ? "iphone" : "ios-\(deviceId.prefix(8))"
         let start = startCocoa + 978307200
         let end = endCocoa + 978307200
         maxEnd = max(maxEnd, end)
@@ -739,12 +738,14 @@ case "ios-check":
     let dbPath = home.appendingPathComponent(
         "Library/Application Support/Knowledge/knowledgeC.db").path
     let query = """
-    SELECT s.ZDEVICEID, s.ZDEVICEMODEL, COUNT(*),
+    SELECT s.ZDEVICEID, COUNT(*),
            datetime(MAX(o.ZENDDATE) + 978307200, 'unixepoch', 'localtime')
     FROM ZOBJECT o LEFT JOIN ZSOURCE s ON o.ZSOURCE = s.Z_PK
     WHERE o.ZSTREAMNAME IN ('/app/usage', '/app/inFocus')
       AND s.ZDEVICEID IS NOT NULL
-    GROUP BY s.ZDEVICEID, s.ZDEVICEMODEL;
+    GROUP BY s.ZDEVICEID;
+    SELECT '--- ZSOURCE columns ---';
+    SELECT name FROM pragma_table_info('ZSOURCE');
     """
     let process = Process()
     process.executableURL = URL(fileURLWithPath: "/usr/bin/sqlite3")
@@ -762,7 +763,7 @@ case "ios-check":
         print("・このアプリにフルディスクアクセスがあるか")
         if !err.isEmpty { print("エラー: \(err)") }
     } else {
-        print("デバイスID | 機種 | 区間数 | 最新")
+        print("デバイスID | 区間数 | 最新")
         print(out)
     }
 case "ios-import":
