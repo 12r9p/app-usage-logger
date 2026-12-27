@@ -835,10 +835,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let menu = NSMenu()
         menu.delegate = self
         statusItem.menu = menu
-        timer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in
-            self?.tick()
-        }
-        timer?.tolerance = 2
+        scheduleTimer(interval: 5)
         let center = NSWorkspace.shared.notificationCenter
         center.addObserver(self, selector: #selector(willSleep),
                            name: NSWorkspace.willSleepNotification, object: nil)
@@ -878,7 +875,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         statusItem.button?.title = paused ? "◎" : "◉"
     }
 
+    var timerInterval: Double = 5
+    func scheduleTimer(interval: Double) {
+        timerInterval = interval
+        timer?.invalidate()
+        timer = Timer.scheduledTimer(withTimeInterval: interval, repeats: true) { [weak self] _ in
+            self?.tick()
+        }
+        timer?.tolerance = interval >= 5 ? 2 : 0.2
+    }
+
     func tick() {
+        // キュー件数で更新頻度を変える
+        let queuedNow = queueCount()
+        let desired: Double = queuedNow > 1000 ? 1 : queuedNow > 100 ? 2 : 5
+        if desired != timerInterval { scheduleTimer(interval: desired) }
         if Date().timeIntervalSince(lastIOSImport) >= 900 {
             lastIOSImport = Date()
             DispatchQueue.global(qos: .utility).async { _ = importIOSBiome() }
