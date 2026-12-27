@@ -29,7 +29,7 @@ public class HourChartView extends View {
 
     public void setMinutes(double[][] values) {
         for (int h = 0; h < 24; h++) {
-            System.arraycopy(values[h], 0, minutes[h], 0, 5);
+            System.arraycopy(values[h], 0, minutes[h], 0, 6);
         }
         invalidate();
     }
@@ -50,10 +50,20 @@ public class HourChartView extends View {
         float width = getWidth();
         float height = getHeight();
         float labelHeight = 16 * getResources().getDisplayMetrics().density;
-        float slot = width / 24f;
+        float density = getResources().getDisplayMetrics().density;
+        float axisWidth = 34 * density;
+        // 縦軸（分）: 0 / 中間 / 最大
+        paint.setColor(0x33000000);
+        for (int i = 0; i <= 2; i++) {
+            float y = (height - labelHeight) * (1 - i / 2f);
+            canvas.drawLine(axisWidth, y, width, y, paint);
+            String label = Math.round(max * i / 2) + "分";
+            canvas.drawText(label, 0, y + 4 * density, textPaint);
+        }
+        float slot = (width - axisWidth) / 24f;
         float barWidth = Math.max(slot * 0.62f, 4f);
         for (int hour = 0; hour < 24; hour++) {
-            float left = hour * slot + (slot - barWidth) / 2;
+            float left = axisWidth + hour * slot + (slot - barWidth) / 2;
             float bottom = height - labelHeight;
             for (int category = 0; category < 6; category++) {
                 if (minutes[hour][category] <= 0) continue;

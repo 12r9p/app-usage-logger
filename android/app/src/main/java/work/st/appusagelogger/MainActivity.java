@@ -27,8 +27,13 @@ public class MainActivity extends Activity {
     private TextView[] navLabels;
     private float density;
     private java.util.List<Object[]> calendarSegments;
+    private final java.util.Map<String, java.util.List<Object[]>> calendarCache =
+            new java.util.HashMap<>();
     private String selectedDevice = "all";
     private int dayOffset = 0;
+    private int currentPage = 0;
+    private float swipeStartX;
+    private float swipeStartY;
     private boolean weekMode = false;
     private boolean monthMode = false;
     private int lastDataHash = 0;
@@ -185,8 +190,27 @@ public class MainActivity extends Activity {
         cal.add(java.util.Calendar.DAY_OF_MONTH, dayOffset - (monthMode ? 29 : weekMode ? 6 : 0));
         long from = cal.getTimeInMillis();
         long to = from + (monthMode ? 30 : weekMode ? 7 : 1) * 86400000L;
+        String cacheKey = from + "-" + to;
+        java.util.List<Object[]> cached = calendarCache.get(cacheKey);
+        if (cached != null) {
+            calendarSegments = cached;
+            runOnUiThread(() -> {
+                if (progressBar != null) progressBar.setVisibility(View.GONE);
+                rebuildPages();
+            });
+        }
         new Thread(() -> {
             java.util.List<Object[]> fetched = Store.calendarSegments(this, from, to);
+            calendarCache.put(cacheKey, fetched);
+            // 前後1日分を事前読み込み
+            long span = to - from;
+            for (long shift : new long[]{-span, span}) {
+                String key = (from + shift) + "-" + (to + shift);
+                if (!calendarCache.containsKey(key)) {
+                    calendarCache.put(key, Store.calendarSegments(
+                            this, from + shift, to + shift));
+                }
+            }
             int hash = fetched.size();
             for (Object[] segment : fetched) hash = hash * 31 + Long.hashCode((Long) segment[1]);
             if (hash == lastDataHash && calendarSegments != null) return;
@@ -197,6 +221,28 @@ public class MainActivity extends Activity {
                 rebuildPages();
             });
         }).start();
+    }
+
+    @Override public boolean dispatchTouchEvent(android.view.MotionEvent event) {
+        if (currentPage == 0) {
+            if (event.getActionMasked() == android.view.MotionEvent.ACTION_DOWN) {
+                swipeStartX = event.getX();
+                swipeStartY = event.getY();
+            } else if (event.getActionMasked() == android.view.MotionEvent.ACTION_UP) {
+                float dx = event.getX() - swipeStartX;
+                float dy = event.getY() - swipeStartY;
+                if (Math.abs(dx) > dp(70) && Math.abs(dx) > Math.abs(dy) * 1.6) {
+                    int step = dx < 0 ? 1 : -1;
+                    if (dayOffset + step <= 0) {
+                        dayOffset += step;
+                        pageToday.setTranslationX(dx * 0.25f);
+                        pageToday.animate().translationX(0).setDuration(220).start();
+                        fetchCalendar(); rebuildPages();
+                    }
+                }
+            }
+        }
+        return super.dispatchTouchEvent(event);
     }
 
     private void rebuildPages() {
@@ -254,6 +300,7 @@ public class MainActivity extends Activity {
     }
 
     private void showPage(int index) {
+        currentPage = index;
         LinearLayout[] pages = {pageToday, pageTimeline, pageSettings, pageStats, pageCalendar};
         for (int i = 0; i < 5; i++) {
             View pageView = (View) pages[i].getParent();
@@ -1445,8 +1492,27 @@ public class MainActivity extends Activity {
             return;
         }
         if (progressBar != null) progressBar.setVisibility(View.VISIBLE);
+        String cacheKey = from + "-" + to;
+        java.util.List<Object[]> cached = calendarCache.get(cacheKey);
+        if (cached != null) {
+            calendarSegments = cached;
+            runOnUiThread(() -> {
+                if (progressBar != null) progressBar.setVisibility(View.GONE);
+                rebuildPages();
+            });
+        }
         new Thread(() -> {
             java.util.List<Object[]> fetched = Store.calendarSegments(this, from, to);
+            calendarCache.put(cacheKey, fetched);
+            // 前後1日分を事前読み込み
+            long span = to - from;
+            for (long shift : new long[]{-span, span}) {
+                String key = (from + shift) + "-" + (to + shift);
+                if (!calendarCache.containsKey(key)) {
+                    calendarCache.put(key, Store.calendarSegments(
+                            this, from + shift, to + shift));
+                }
+            }
             calendarPageSegments = fetched;
             calendarCacheAt = System.currentTimeMillis();
             calendarCacheDays = calendarDays;
@@ -1510,7 +1576,25 @@ public class MainActivity extends Activity {
         date.setGravity(Gravity.CENTER);
         date.setLayoutParams(new LinearLayout.LayoutParams(0,
                 LinearLayout.LayoutParams.WRAP_CONTENT, 1));
-        date.setOnClickListener(v -> { dayOffset = 0; fetchCalendar(); rebuildPages(); });
+        date.setOnClickListener(v -> {
+            java.util.Calendar target = java.util.Calendar.getInstance();
+            target.add(java.util.Calendar.DAY_OF_MONTH, dayOffset);
+            new android.app.DatePickerDialog(this, (view, year, month, day) -> {
+                java.util.Calendar picked = java.util.Calendar.getInstance();
+                picked.set(year, month, day, 0, 0, 0);
+                picked.set(java.util.Calendar.MILLISECOND, 0);
+                java.util.Calendar today = java.util.Calendar.getInstance();
+                today.set(java.util.Calendar.HOUR_OF_DAY, 0);
+                today.set(java.util.Calendar.MINUTE, 0);
+                today.set(java.util.Calendar.SECOND, 0);
+                today.set(java.util.Calendar.MILLISECOND, 0);
+                dayOffset = (int) ((picked.getTimeInMillis()
+                        - today.getTimeInMillis()) / 86400000L);
+                fetchCalendar(); rebuildPages();
+            }, target.get(java.util.Calendar.YEAR),
+                    target.get(java.util.Calendar.MONTH),
+                    target.get(java.util.Calendar.DAY_OF_MONTH)).show();
+        });
         dateRow.addView(date);
         TextView next = navArrow("›");
         next.setOnClickListener(v -> {

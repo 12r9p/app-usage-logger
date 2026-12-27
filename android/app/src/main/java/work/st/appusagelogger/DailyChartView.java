@@ -41,11 +41,18 @@ public class DailyChartView extends View {
         }
         float density = getResources().getDisplayMetrics().density;
         float labelHeight = 16 * density;
-        float slot = getWidth() / (float) values.length;
+        float axisWidth = 40 * density;
+        paint.setColor(0x33000000);
+        for (int i = 0; i <= 2; i++) {
+            float y = (getHeight() - labelHeight) * (1 - i / 2f);
+            canvas.drawLine(axisWidth, y, getWidth(), y, paint);
+            canvas.drawText(Math.round(max * i / 2) + "分", 0, y + 4 * density, textPaint);
+        }
+        float slot = (getWidth() - axisWidth) / (float) values.length;
         float barWidth = Math.max(slot * 0.62f, 3f);
         int labelStep = values.length > 14 ? 5 : values.length > 7 ? 2 : 1;
         for (int i = 0; i < values.length; i++) {
-            float left = i * slot + (slot - barWidth) / 2;
+            float left = axisWidth + i * slot + (slot - barWidth) / 2;
             float bottom = getHeight() - labelHeight;
             for (int category = 0; category < 6; category++) {
                 if (values[i][category] <= 0) continue;
