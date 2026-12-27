@@ -33,6 +33,15 @@ public class MainActivity extends Activity {
 
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        Thread.setDefaultUncaughtExceptionHandler((thread, error) -> {
+            try {
+                java.io.StringWriter writer = new java.io.StringWriter();
+                error.printStackTrace(new java.io.PrintWriter(writer));
+                Store.prefs(this).edit()
+                        .putString("last_crash", writer.toString()).apply();
+            } catch (Exception ignored) {}
+            android.os.Process.killProcess(android.os.Process.myPid());
+        });
         density = getResources().getDisplayMetrics().density;
         if (android.os.Build.VERSION.SDK_INT >= 33
                 && checkSelfPermission("android.permission.POST_NOTIFICATIONS")
@@ -59,6 +68,14 @@ public class MainActivity extends Activity {
         drawer.setVisibility(View.GONE);
         container.addView(drawer);
         setContentView(container);
+        String crash = Store.prefs(this).getString("last_crash", "");
+        if (!crash.isEmpty()) {
+            TextView crashView = new TextView(this);
+            crashView.setText("前回のクラッシュ:\n" + crash);
+            crashView.setTextSize(11);
+            pageToday.addView(crashView);
+            Store.prefs(this).edit().remove("last_crash").apply();
+        }
         buildToday();
         buildTimeline();
         buildSettings();
@@ -104,6 +121,14 @@ public class MainActivity extends Activity {
     private void rebuildPages() {
         pageToday.removeAllViews();
         pageTimeline.removeAllViews();
+        String crash = Store.prefs(this).getString("last_crash", "");
+        if (!crash.isEmpty()) {
+            TextView crashView = new TextView(this);
+            crashView.setText("前回のクラッシュ:\n" + crash);
+            crashView.setTextSize(11);
+            pageToday.addView(crashView);
+            Store.prefs(this).edit().remove("last_crash").apply();
+        }
         buildToday();
         buildTimeline();
         pageToday.setTranslationX(dp(24));
