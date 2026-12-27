@@ -126,6 +126,20 @@ public class MainActivity extends Activity {
         buildStats();
         showPage(0);
         root.postDelayed(this::fetchCalendar, 600);
+        root.postDelayed(() -> {
+            if (Store.prefs(this).getBoolean("auth_expired", false)) {
+                new android.app.AlertDialog.Builder(this)
+                        .setTitle("Googleサインインの有効期限が切れています")
+                        .setPositiveButton("再ログイン", (dialog, which) -> {
+                            Store.prefs(this).edit()
+                                    .putBoolean("auth_expired", false).apply();
+                            showPage(2);
+                            googleLogin();
+                        })
+                        .setNegativeButton("閉じる", null)
+                        .show();
+            }
+        }, 1500);
     }
 
     private int color(int id) { return getColor(id); }

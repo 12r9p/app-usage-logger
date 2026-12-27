@@ -243,6 +243,9 @@ final class Store {
         }
         if (result.contains("トークン取得失敗") || result.contains("認証情報が未設定")) {
             notifyAuthFailure(context, result);
+            prefs(context).edit().putBoolean("auth_expired", true).apply();
+        } else if (result.startsWith("送信完了")) {
+            prefs(context).edit().putBoolean("auth_expired", false).apply();
         }
         prefs(context).edit()
                 .putString("last_flush_result", result)
@@ -335,7 +338,10 @@ final class Store {
                 HttpResult response = httpGet(url, token);
                 if (response.status != 200) {
                     prefs(context).edit().putString("calendar_read_result",
-                            "読み取り失敗 HTTP " + response.status).apply();
+                            "読み取り失敗 HTTP " + response.status)
+                            .putBoolean("auth_expired",
+                                    response.status == 401 || response.status == 403)
+                            .apply();
                     break;
                 }
                 JSONObject json = new JSONObject(response.body);
