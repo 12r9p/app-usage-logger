@@ -1217,7 +1217,10 @@ public class MainActivity extends Activity {
             gridView.setLayoutParams(new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT, dp(640)));
             pageCalendar.addView(gridView);
-            gridView.postDelayed(gridView::invalidate, 100);
+            gridView.postDelayed(() -> {
+                gridView.invalidate(0, 0, gridView.getWidth(), gridView.getHeight());
+                pageCalendar.invalidate();
+            }, 100);
             gridView.postDelayed(gridView::invalidate, 500);
         }
     }
