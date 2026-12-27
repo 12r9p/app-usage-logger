@@ -734,6 +734,40 @@ case "once":
     if let data = try? JSONSerialization.data(withJSONObject: object, options: [.prettyPrinted, .sortedKeys]) {
         print(String(data: data, encoding: .utf8) ?? "")
     }
+case "ios-check":
+    // iOSデバイスが同期されているか確認する
+    let dbPath = home.appendingPathComponent(
+        "Library/Application Support/Knowledge/knowledgeC.db").path
+    let query = """
+    SELECT s.ZDEVICEID, s.ZDEVICEMODEL, COUNT(*),
+           datetime(MAX(o.ZENDDATE) + 978307200, 'unixepoch', 'localtime')
+    FROM ZOBJECT o LEFT JOIN ZSOURCE s ON o.ZSOURCE = s.Z_PK
+    WHERE o.ZSTREAMNAME IN ('/app/usage', '/app/inFocus')
+      AND s.ZDEVICEID IS NOT NULL
+    GROUP BY s.ZDEVICEID, s.ZDEVICEMODEL;
+    """
+    let process = Process()
+    process.executableURL = URL(fileURLWithPath: "/usr/bin/sqlite3")
+    process.arguments = ["-readonly", "-separator", " | ", dbPath, query]
+    let pipe = Pipe(); process.standardOutput = pipe
+    let errPipe = Pipe(); process.standardError = errPipe
+    try? process.run(); process.waitUntilExit()
+    let out = String(data: pipe.fileHandleForReading.readDataToEndOfFile(),
+                     encoding: .utf8) ?? ""
+    let err = String(data: errPipe.fileHandleForReading.readDataToEndOfFile(),
+                     encoding: .utf8) ?? ""
+    if out.isEmpty {
+        print("iOSデバイスの記録が見つかりません。")
+        print("・iPhone/iPadでスクリーンタイム「デバイス間で共有」がオンか")
+        print("・このアプリにフルディスクアクセスがあるか")
+        if !err.isEmpty { print("エラー: \(err)") }
+    } else {
+        print("デバイスID | 機種 | 区間数 | 最新")
+        print(out)
+    }
+case "ios-import":
+    print("取り込み: \(importIOS()) 件")
+    print("送信済み: \(flush()) 件")
 case "flush":
     print("送信済み: \(flush()) 件")
 case "setup-permissions":
