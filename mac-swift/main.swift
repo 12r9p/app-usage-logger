@@ -1127,7 +1127,13 @@ case "ios-devices":
             let recent = events.prefix(5).map {
                 "\(fmt.string(from: Date(timeIntervalSince1970: $0.time))) \($0.bundle)"
             }.joined(separator: ", ")
-            print("\(dir.lastPathComponent) 区間イベント\(events.count)件 最新: \(recent)")
+            var counts: [String: Int] = [:]
+            for e in events { counts[e.bundle, default: 0] += 1 }
+            let top = counts.sorted { $0.value > $1.value }.prefix(8)
+                .map { "\($0.key):\($0.value)" }.joined(separator: ", ")
+            print("\(dir.lastPathComponent) 区間イベント\(events.count)件")
+            print("  よく使う: \(top)")
+            print("  最新: \(recent)")
         }
     }
 case "ios-rename":
