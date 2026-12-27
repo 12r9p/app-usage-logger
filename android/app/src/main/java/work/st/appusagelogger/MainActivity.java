@@ -1954,6 +1954,10 @@ public class MainActivity extends Activity {
                 prefs.getString("client_secret", ""));
         refreshToken = field(cardLayout, "refresh_token",
                 prefs.getString("refresh_token", ""));
+        clientSecret.setInputType(android.text.InputType.TYPE_CLASS_TEXT
+                | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        refreshToken.setInputType(android.text.InputType.TYPE_CLASS_TEXT
+                | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
         calendarId = field(cardLayout, "calendar_id", prefs.getString("calendar_id",
                 "a6f09596919c74216ef51e777142b956d21d316f706c3e7d48356eacb13aeff9@group.calendar.google.com"));
         deviceName = field(cardLayout, "device_name",
