@@ -232,9 +232,9 @@ public class MainActivity extends Activity {
         nav.setOrientation(LinearLayout.HORIZONTAL);
         nav.setBackgroundColor(color(android.R.color.system_neutral1_100));
         nav.setPadding(dp(12), dp(10), dp(12), dp(14));
-        String[] labels = {"◷\n今日", "≣\nタイムライン", "▦\nカレンダー", "⚙\n設定"};
-        navLabels = new TextView[4];
-        for (int i = 0; i < 4; i++) {
+        String[] labels = {"◷\n今日", "▦\nカレンダー", "⚙\n設定"};
+        navLabels = new TextView[3];
+        for (int i = 0; i < 3; i++) {
             TextView label = new TextView(this);
             label.setText(labels[i]);
             label.setTextSize(11.9f);
@@ -242,7 +242,7 @@ public class MainActivity extends Activity {
             label.setPadding(0, dp(10), 0, dp(10));
             label.setLayoutParams(new LinearLayout.LayoutParams(0,
                     LinearLayout.LayoutParams.WRAP_CONTENT, 1));
-            final int index = i == 3 ? 2 : i == 2 ? 4 : i;
+            final int index = i == 2 ? 2 : i == 1 ? 4 : i;
             label.setOnClickListener(v -> {
                 if (index == 4) fetchCalendarPage();
                 showPage(index);
@@ -267,8 +267,8 @@ public class MainActivity extends Activity {
             }
         }
         {
-            int navIndex = index == 2 ? 3 : index == 4 ? 2 : index == 3 ? -1 : index;
-            for (int i = 0; i < 4; i++) {
+            int navIndex = index == 2 ? 2 : index == 4 ? 1 : index == 0 ? 0 : -1;
+            for (int i = 0; i < 3; i++) {
             GradientDrawable pill = new GradientDrawable();
             pill.setCornerRadius(dp(24));
             pill.setColor(i == navIndex
@@ -422,8 +422,8 @@ public class MainActivity extends Activity {
                 dp(280), FrameLayout.LayoutParams.MATCH_PARENT);
         panel.setLayoutParams(params);
         panel.addView(text("メニュー", 22, android.R.color.system_neutral1_900, true));
-        String[] items = {"今日", "タイムライン", "統計・分析", "設定"};
-        int[] targets = {0, 1, 3, 2};
+        String[] items = {"今日", "タイムライン", "カレンダー", "統計・分析", "設定"};
+        int[] targets = {0, 1, 4, 3, 2};
         for (int i = 0; i < items.length; i++) {
             TextView item = text(items[i], 17,
                     android.R.color.system_neutral1_900, false);
@@ -432,7 +432,7 @@ public class MainActivity extends Activity {
             item.setOnClickListener(v -> {
                 closeDrawer();
                 if (target == 3) { fetchStats(); showPage(target); }
-                else if (target == 4) showSearchDialog();
+                else if (target == 4) { fetchCalendarPage(); showPage(target); }
                 else if (target == 5) showExportDialog();
                 else showPage(target);
             });
@@ -1213,41 +1213,6 @@ public class MainActivity extends Activity {
             controls.addView(deviceDropdown);
             pageCalendar.addView(controls);
         }
-        {
-            java.util.Set<String> devices = new java.util.TreeSet<>();
-            if (calendarPageSegments != null) {
-                for (Object[] segment : calendarPageSegments) {
-                    if (segment.length > 3) devices.add((String) segment[3]);
-                }
-            }
-            LinearLayout deviceRow = new LinearLayout(this);
-            deviceRow.setOrientation(LinearLayout.HORIZONTAL);
-            for (String device : devices) {
-                android.widget.CheckBox check = new android.widget.CheckBox(this);
-                check.setText(device);
-                check.setTextColor(color(android.R.color.system_neutral1_900));
-                check.setTextSize(11.0f);
-                check.setChecked(calendarDevices.isEmpty()
-                        || calendarDevices.contains(device));
-                check.setOnCheckedChangeListener((button, checked) -> {
-                    if (calendarDevices.isEmpty()) calendarDevices.addAll(devices);
-                    if (checked) calendarDevices.add(device);
-                    else calendarDevices.remove(device);
-                    pageCalendar.removeAllViews();
-                    buildCalendar();
-                });
-                deviceRow.addView(check);
-            }
-            android.widget.HorizontalScrollView deviceScroll =
-                    new android.widget.HorizontalScrollView(this);
-            deviceScroll.setHorizontalScrollBarEnabled(false);
-            deviceScroll.setOnTouchListener((v, event) -> {
-                v.getParent().requestDisallowInterceptTouchEvent(true);
-                return false;
-            });
-            deviceScroll.addView(deviceRow);
-            pageCalendar.addView(deviceScroll);
-        }
         LinearLayout segmented = new LinearLayout(this);
         segmented.setOrientation(LinearLayout.HORIZONTAL);
         segmented.setPadding(0, dp(12), 0, dp(8));
@@ -1381,7 +1346,7 @@ public class MainActivity extends Activity {
                     LinearLayout.LayoutParams.MATCH_PARENT, dp(640)));
             pageCalendar.addView(gridView);
             gridView.postDelayed(() -> {
-                gridView.invalidate(0, 0, gridView.getWidth(), gridView.getHeight());
+                gridView.invalidate();
                 pageCalendar.invalidate();
             }, 100);
             gridView.postDelayed(gridView::invalidate, 500);
