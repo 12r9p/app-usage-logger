@@ -27,6 +27,13 @@ public class UsageAccessibilityService extends AccessibilityService {
             "com.android.chrome", "com.chrome.beta", "com.brave.browser",
             "org.mozilla.firefox", "com.microsoft.emmx", "com.opera.browser",
             "jp.co.yahoo.android.ybrowser", "com.kiwibrowser.browser"));
+    // 画面オフ・ロック画面・キーボード等の割り込みはアプリ使用として記録しない
+    private static final Set<String> IGNORED = new HashSet<>(Arrays.asList(
+            "com.android.systemui", "android",
+            "com.google.android.inputmethod.latin",
+            "com.google.android.permissioncontroller",
+            "com.google.android.packageinstaller",
+            "com.google.android.gms"));
     private static final String[] URL_VIEW_IDS = {
             "com.android.chrome:id/url_bar", "com.brave.browser:id/url_bar",
             "org.mozilla.firefox:id/mozac_browser_toolbar_url_view",
@@ -81,6 +88,10 @@ public class UsageAccessibilityService extends AccessibilityService {
         if (pkg == null) return;
         String packageName = pkg.toString();
         if (packageName.equals(getPackageName())) return;
+        if (IGNORED.contains(packageName)) return;
+        android.os.PowerManager powerManager =
+                (android.os.PowerManager) getSystemService(POWER_SERVICE);
+        if (powerManager != null && !powerManager.isInteractive()) return;
         long nowMs = System.currentTimeMillis();
         if (nowMs - lastPrefsWrite > 30000) {
             lastPrefsWrite = nowMs;
