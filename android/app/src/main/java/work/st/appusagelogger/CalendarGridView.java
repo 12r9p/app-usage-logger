@@ -20,6 +20,7 @@ public class CalendarGridView extends View {
     private float downX;
     private float downY;
     public java.util.function.Consumer<Object[]> onSegmentTap;
+    private java.util.List<String> deviceOrder = new java.util.ArrayList<>();
     private final ScaleGestureDetector scaleDetector;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint textPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -47,6 +48,14 @@ public class CalendarGridView extends View {
         segments = values;
         rangeStartMs = startMs;
         days = dayCount;
+        deviceOrder = new java.util.ArrayList<>();
+        if (values != null) {
+            for (Object[] segment : values) {
+                String device = segment.length > 3 ? (String) segment[3] : "android";
+                if (!deviceOrder.contains(device)) deviceOrder.add(device);
+            }
+        }
+        java.util.Collections.sort(deviceOrder);
         invalidate();
     }
 
@@ -151,7 +160,11 @@ public class CalendarGridView extends View {
             float startHour = cal.get(java.util.Calendar.HOUR_OF_DAY)
                     + cal.get(java.util.Calendar.MINUTE) / 60f;
             float durationHours = (end - start) / 3600000f;
-            float left = labelWidth + dayIndex * columnWidth + 2;
+            String deviceName = segment.length > 3 ? (String) segment[3] : "android";
+            int lane = Math.max(0, deviceOrder.indexOf(deviceName));
+            int lanes = Math.max(1, deviceOrder.size());
+            float laneWidth = columnWidth / lanes;
+            float left = labelWidth + dayIndex * columnWidth + lane * laneWidth + 2;
             float top = startHour * hourHeight - scrollY;
             float height = Math.max(durationHours * hourHeight, 3 * density);
             if (top + height < 0 || top > getHeight()) continue;
@@ -159,9 +172,9 @@ public class CalendarGridView extends View {
                     MainActivity.categoryOf((String) segment[2])]);
             paint.setAlpha(210);
             canvas.drawRoundRect(new RectF(left, top,
-                    left + columnWidth - 4, top + height),
+                    left + laneWidth - 4, top + height),
                     6 * density, 6 * density, paint);
-            if (height > 18 * density && columnWidth > 60 * density) {
+            if (height > 18 * density && laneWidth > 60 * density) {
                 paint.setColor(0xFFFFFFFF);
                 paint.setAlpha(255);
                 String label = (String) segment[2];

@@ -1050,6 +1050,7 @@ public class MainActivity extends Activity {
             for (String device : devices) {
                 android.widget.CheckBox check = new android.widget.CheckBox(this);
                 check.setText(device);
+                check.setTextColor(color(android.R.color.system_neutral1_900));
                 check.setTextSize(11.0f);
                 check.setChecked(calendarDevices.isEmpty()
                         || calendarDevices.contains(device));
