@@ -30,6 +30,9 @@ public class MainActivity extends Activity {
     private String selectedDevice = "all";
     private int dayOffset = 0;
     private boolean weekMode = false;
+    private boolean monthMode = false;
+    private int lastDataHash = 0;
+    private java.util.List<Object[]> statsSegments;
 
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -110,11 +113,15 @@ public class MainActivity extends Activity {
         cal.set(java.util.Calendar.MINUTE, 0);
         cal.set(java.util.Calendar.SECOND, 0);
         cal.set(java.util.Calendar.MILLISECOND, 0);
-        cal.add(java.util.Calendar.DAY_OF_MONTH, dayOffset - (weekMode ? 6 : 0));
+        cal.add(java.util.Calendar.DAY_OF_MONTH, dayOffset - (monthMode ? 29 : weekMode ? 6 : 0));
         long from = cal.getTimeInMillis();
-        long to = from + (weekMode ? 7 : 1) * 86400000L;
+        long to = from + (monthMode ? 30 : weekMode ? 7 : 1) * 86400000L;
         new Thread(() -> {
             java.util.List<Object[]> fetched = Store.calendarSegments(this, from, to);
+            int hash = fetched.size();
+            for (Object[] segment : fetched) hash = hash * 31 + Long.hashCode((Long) segment[1]);
+            if (hash == lastDataHash && calendarSegments != null) return;
+            lastDataHash = hash;
             calendarSegments = fetched;
             runOnUiThread(this::rebuildPages);
         }).start();
@@ -231,7 +238,7 @@ public class MainActivity extends Activity {
                     [categoryOf((String) segment[2])] += (end - start) / 60000.0;
         }
         LinearLayout hero = card(android.R.color.system_accent1_100);
-        hero.addView(text(weekMode ? "7日間の合計" : "今日の合計", 14, android.R.color.system_accent1_900, false));
+        hero.addView(text(monthMode ? "30日間の合計" : weekMode ? "7日間の合計" : "今日の合計", 14, android.R.color.system_accent1_900, false));
         hero.addView(text(formatDuration(totalMs), 44,
                 android.R.color.system_accent1_900, true));
         HourChartView chart = new HourChartView(this);
@@ -262,7 +269,6 @@ public class MainActivity extends Activity {
         pageToday.addView(rankingCard);
         pageToday.addView(categoryCard(segments));
         pageToday.addView(focusBatteryCard(segments));
-        pageToday.addView(statusCard());
     }
 
     private LinearLayout headerRow(String title) {
@@ -298,8 +304,8 @@ public class MainActivity extends Activity {
                 dp(280), FrameLayout.LayoutParams.MATCH_PARENT);
         panel.setLayoutParams(params);
         panel.addView(text("メニュー", 22, android.R.color.system_neutral1_900, true));
-        String[] items = {"今日", "タイムライン", "統計・分析", "設定"};
-        int[] targets = {0, 1, 3, 2};
+        String[] items = {"今日", "タイムライン", "統計・分析", "検索", "エクスポート", "設定"};
+        int[] targets = {0, 1, 3, 4, 5, 2};
         for (int i = 0; i < items.length; i++) {
             TextView item = text(items[i], 17,
                     android.R.color.system_neutral1_900, false);
@@ -307,8 +313,10 @@ public class MainActivity extends Activity {
             final int target = targets[i];
             item.setOnClickListener(v -> {
                 closeDrawer();
-                if (target == 3) fetchStats();
-                showPage(target);
+                if (target == 3) { fetchStats(); showPage(target); }
+                else if (target == 4) showSearchDialog();
+                else if (target == 5) showExportDialog();
+                else showPage(target);
             });
             panel.addView(item);
         }
@@ -333,7 +341,8 @@ public class MainActivity extends Activity {
         long today = cal.getTimeInMillis();
         new Thread(() -> {
             java.util.List<Object[]> fetched = Store.calendarSegments(
-                    this, today - 13 * 86400000L, today + 86400000L);
+                    this, today - 29 * 86400000L, today + 86400000L);
+            statsSegments = fetched;
             runOnUiThread(() -> {
                 pageStats.removeAllViews();
                 buildStatsWith(fetched, today);
@@ -412,6 +421,216 @@ public class MainActivity extends Activity {
                     android.R.color.system_neutral1_900, false));
         }
         pageStats.addView(appCard);
+        // カテゴリ横棒グラフ
+        LinearLayout catGraph = card(android.R.color.system_neutral1_100);
+        catGraph.addView(text("カテゴリ別グラフ（直近7日）", 18,
+                android.R.color.system_neutral1_900, true));
+        java.util.List<Object[]> catRows = new java.util.ArrayList<>();
+        for (int i = 0; i < 5; i++) {
+            catRows.add(new Object[]{names[i], thisCat[i] / 60000.0,
+                    HourChartView.CATEGORY_COLORS[i]});
+        }
+        BarChartView catBars = new BarChartView(this);
+        catBars.setRows(catRows);
+        catGraph.addView(catBars);
+        pageStats.addView(catGraph);
+        // 月間推移（30日）
+        LinearLayout monthCard = card(android.R.color.system_neutral1_100);
+        monthCard.addView(text("月間推移（30日）", 18,
+                android.R.color.system_neutral1_900, true));
+        double[] daily = new double[30];
+        double[][] heat = new double[7][24];
+        java.util.Map<String, Long> focusApps = new java.util.HashMap<>();
+        for (Object[] segment : segments) {
+            long duration = (Long) segment[1] - (Long) segment[0];
+            int dayIndex = (int) (((Long) segment[0] - (today - 29 * 86400000L)) / 86400000L);
+            if (dayIndex >= 0 && dayIndex < 30) daily[dayIndex] += duration / 60000.0;
+            java.util.Calendar cal = java.util.Calendar.getInstance();
+            cal.setTimeInMillis((Long) segment[0]);
+            heat[cal.get(java.util.Calendar.DAY_OF_WEEK) - 1]
+                    [cal.get(java.util.Calendar.HOUR_OF_DAY)] += duration / 60000.0;
+            if (segment.length > 4 && !((String) segment[4]).isEmpty()) {
+                focusApps.merge((String) segment[2], duration, Long::sum);
+            }
+        }
+        java.util.List<Object[]> dayRows = new java.util.ArrayList<>();
+        for (int i = 0; i < 30; i += 3) {
+            double sum = daily[i] + (i + 1 < 30 ? daily[i + 1] : 0)
+                    + (i + 2 < 30 ? daily[i + 2] : 0);
+            dayRows.add(new Object[]{(29 - i) + "日前〜", sum, 0xFF0A84FF});
+        }
+        BarChartView monthBars = new BarChartView(this);
+        monthBars.setRows(dayRows);
+        monthCard.addView(monthBars);
+        pageStats.addView(monthCard);
+        // ヒートマップ
+        LinearLayout heatCard = card(android.R.color.system_neutral1_100);
+        heatCard.addView(text("曜日×時間帯", 18,
+                android.R.color.system_neutral1_900, true));
+        HeatmapView heatmap = new HeatmapView(this);
+        heatmap.setValues(heat);
+        heatCard.addView(heatmap);
+        pageStats.addView(heatCard);
+        // 集中モード中の内訳
+        LinearLayout focusCard = card(android.R.color.system_neutral1_100);
+        focusCard.addView(text("集中モード中の使用内訳", 18,
+                android.R.color.system_neutral1_900, true));
+        java.util.List<Object[]> focusRows = new java.util.ArrayList<>();
+        focusApps.entrySet().stream()
+                .sorted((a, b) -> Long.compare(b.getValue(), a.getValue()))
+                .limit(6)
+                .forEach(e -> focusRows.add(new Object[]{e.getKey(),
+                        e.getValue() / 60000.0,
+                        HourChartView.CATEGORY_COLORS[categoryOf(e.getKey())]}));
+        BarChartView focusBars = new BarChartView(this);
+        focusBars.setRows(focusRows);
+        focusCard.addView(focusBars);
+        pageStats.addView(focusCard);
+        // デバイス同時使用・乗り換え
+        pageStats.addView(deviceAnalysisCard(segments));
+    }
+
+    private LinearLayout deviceAnalysisCard(java.util.List<Object[]> segments) {
+        java.util.List<Object[]> sorted = new java.util.ArrayList<>(segments);
+        sorted.sort((a, b) -> Long.compare((Long) a[0], (Long) b[0]));
+        long overlapMs = 0;
+        int switches = 0;
+        String previousDevice = null;
+        long previousEnd = 0;
+        for (Object[] segment : sorted) {
+            String device = segment.length > 3 ? (String) segment[3] : "android";
+            if (previousDevice != null && !device.equals(previousDevice)) {
+                switches++;
+                if ((Long) segment[0] < previousEnd) {
+                    overlapMs += Math.min(previousEnd, (Long) segment[1])
+                            - (Long) segment[0];
+                }
+            }
+            previousDevice = device;
+            previousEnd = Math.max(previousEnd, (Long) segment[1]);
+        }
+        LinearLayout cardLayout = card(android.R.color.system_neutral1_100);
+        cardLayout.addView(text("デバイス間の同時使用・乗り換え", 18,
+                android.R.color.system_neutral1_900, true));
+        cardLayout.addView(text("乗り換え回数  " + switches + " 回", 15,
+                android.R.color.system_neutral1_900, false));
+        cardLayout.addView(text("同時使用時間  " + formatDuration(overlapMs), 15,
+                android.R.color.system_neutral1_900, false));
+        return cardLayout;
+    }
+
+    private void showSearchDialog() {
+        EditText input = new EditText(this);
+        input.setHint("アプリ名・ドメイン");
+        input.setTextColor(color(android.R.color.system_neutral1_900));
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("過去を検索（90日）")
+                .setView(input)
+                .setPositiveButton("検索", (dialog, which) -> {
+                    String query = input.getText().toString().trim().toLowerCase();
+                    new Thread(() -> {
+                        long now = System.currentTimeMillis();
+                        java.util.List<Object[]> fetched = Store.calendarSegments(
+                                this, now - 90L * 86400000L, now);
+                        long total = 0;
+                        int count = 0;
+                        for (Object[] segment : fetched) {
+                            String app = ((String) segment[2]).toLowerCase();
+                            String domain = segment.length > 7
+                                    ? ((String) segment[7]).toLowerCase() : "";
+                            if (app.contains(query) || domain.contains(query)) {
+                                total += (Long) segment[1] - (Long) segment[0];
+                                count++;
+                            }
+                        }
+                        long totalMs = total;
+                        int resultCount = count;
+                        runOnUiThread(() -> new android.app.AlertDialog.Builder(this)
+                                .setTitle("検索結果")
+                                .setMessage(query + ": " + formatDuration(totalMs)
+                                        + "（" + resultCount + " 件）")
+                                .setPositiveButton("閉じる", null).show());
+                    }).start();
+                })
+                .setNegativeButton("キャンセル", null)
+                .show();
+    }
+
+    private void showExportDialog() {
+        String[] formats = {"CSV", "JSON"};
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("エクスポート")
+                .setItems(formats, (dialog, which) -> exportData(which == 0))
+                .show();
+    }
+
+    private void exportData(boolean csv) {
+        java.util.List<Object[]> segments = currentSegments();
+        StringBuilder builder = new StringBuilder();
+        if (csv) {
+            builder.append("start,end,app,device,focus,battery,domain,path\n");
+            for (Object[] segment : segments) {
+                builder.append(new java.util.Date((Long) segment[0])).append(",")
+                        .append(new java.util.Date((Long) segment[1])).append(",")
+                        .append(segment[2]).append(",")
+                        .append(segment.length > 3 ? segment[3] : "").append(",")
+                        .append(segment.length > 4 ? segment[4] : "").append(",")
+                        .append(segment.length > 5 ? segment[5] : "").append(",")
+                        .append(segment.length > 7 ? segment[7] : "").append(",")
+                        .append(segment.length > 8 ? segment[8] : "").append("\n");
+            }
+        } else {
+            builder.append("[");
+            for (int i = 0; i < segments.size(); i++) {
+                Object[] segment = segments.get(i);
+                if (i > 0) builder.append(",");
+                builder.append("{\"start\":").append(segment[0])
+                        .append(",\"end\":").append(segment[1])
+                        .append(",\"app\":\"").append(segment[2]).append("\"")
+                        .append(",\"device\":\"")
+                        .append(segment.length > 3 ? segment[3] : "").append("\"}");
+            }
+            builder.append("]");
+        }
+        Intent intent = new Intent(Intent.ACTION_SEND);
+        intent.setType(csv ? "text/csv" : "application/json");
+        intent.putExtra(Intent.EXTRA_TEXT, builder.toString());
+        startActivity(Intent.createChooser(intent, "エクスポート"));
+    }
+
+    private void showAppDetail(String app) {
+        java.util.List<Object[]> source = statsSegments != null
+                ? statsSegments : currentSegments();
+        long total = 0;
+        double[] hourly = new double[24];
+        java.util.Map<String, Long> paths = new java.util.HashMap<>();
+        for (Object[] segment : source) {
+            if (!app.equals(segment[2])) continue;
+            long duration = (Long) segment[1] - (Long) segment[0];
+            total += duration;
+            java.util.Calendar cal = java.util.Calendar.getInstance();
+            cal.setTimeInMillis((Long) segment[0]);
+            hourly[cal.get(java.util.Calendar.HOUR_OF_DAY)] += duration / 60000.0;
+            String path = segment.length > 8 && !((String) segment[8]).isEmpty()
+                    ? (String) segment[8]
+                    : segment.length > 7 ? (String) segment[7] : "";
+            if (!path.isEmpty()) paths.merge(path, duration, Long::sum);
+        }
+        int peakHour = 0;
+        for (int h = 1; h < 24; h++) if (hourly[h] > hourly[peakHour]) peakHour = h;
+        StringBuilder message = new StringBuilder();
+        message.append("合計 ").append(formatDuration(total)).append("\n");
+        message.append("よく使う時間帯 ").append(peakHour).append("時台\n");
+        paths.entrySet().stream()
+                .sorted((a, b) -> Long.compare(b.getValue(), a.getValue()))
+                .limit(6)
+                .forEach(e -> message.append(e.getKey()).append("  ")
+                        .append(formatDuration(e.getValue())).append("\n"));
+        new android.app.AlertDialog.Builder(this)
+                .setTitle(app)
+                .setMessage(message.toString())
+                .setPositiveButton("閉じる", null)
+                .show();
     }
 
     private LinearLayout periodControls() {
@@ -420,14 +639,14 @@ public class MainActivity extends Activity {
         LinearLayout segmented = new LinearLayout(this);
         segmented.setOrientation(LinearLayout.HORIZONTAL);
         segmented.setPadding(0, dp(14), 0, 0);
-        String[] modes = {"日", "週"};
-        for (int i = 0; i < 2; i++) {
+        String[] modes = {"日", "週", "月"};
+        for (int i = 0; i < 3; i++) {
             TextView label = new TextView(this);
             label.setText(modes[i]);
             label.setGravity(Gravity.CENTER);
             label.setTextSize(14);
             label.setPadding(0, dp(8), 0, dp(8));
-            boolean active = weekMode == (i == 1);
+            boolean active = i == 2 ? monthMode : i == 1 ? weekMode && !monthMode : !weekMode && !monthMode;
             GradientDrawable bg = new GradientDrawable();
             bg.setCornerRadius(dp(20));
             bg.setColor(color(active ? android.R.color.system_accent1_600
@@ -439,11 +658,12 @@ public class MainActivity extends Activity {
                     LinearLayout.LayoutParams.WRAP_CONTENT, 1);
             params.rightMargin = dp(8);
             label.setLayoutParams(params);
-            final boolean target = i == 1;
+            final int target = i;
             label.setOnClickListener(v -> {
-                weekMode = target;
+                weekMode = target == 1;
+                monthMode = target == 2;
+                lastDataHash = 0;
                 fetchCalendar();
-                rebuildPages();
             });
             segmented.addView(label);
         }
@@ -594,6 +814,7 @@ public class MainActivity extends Activity {
         });
         barTrack.addView(barFill);
         row.addView(barTrack);
+        row.setOnClickListener(v -> showAppDetail(app));
         return row;
     }
 
@@ -682,9 +903,35 @@ public class MainActivity extends Activity {
                 } catch (NumberFormatException ignored) {}
             }
         }
+        java.util.Map<String, java.util.List<float[]>> byDevice =
+                new java.util.TreeMap<>();
+        for (Object[] segment : segments) {
+            if (segment.length > 5 && !((String) segment[5]).isEmpty()) {
+                try {
+                    float pct = Float.parseFloat(
+                            ((String) segment[5]).replace("%", "").trim());
+                    float ratio = rangeEnd > rangeStart
+                            ? (float) ((Long) segment[1] - rangeStart)
+                                    / (rangeEnd - rangeStart) : 0f;
+                    String device = segment.length > 3 ? (String) segment[3] : "android";
+                    byDevice.computeIfAbsent(device,
+                            k -> new java.util.ArrayList<>())
+                            .add(new float[]{ratio, pct});
+                } catch (NumberFormatException ignored) {}
+            }
+        }
         BatteryChartView batteryChart = new BatteryChartView(this);
-        batteryChart.setPoints(points);
+        batteryChart.setSeries(byDevice);
         cardLayout.addView(batteryChart);
+        int deviceIndex = 0;
+        for (String device : byDevice.keySet()) {
+            TextView legend = text("● " + device, 13,
+                    android.R.color.system_neutral1_900, false);
+            legend.setTextColor(BatteryChartView.DEVICE_COLORS[
+                    deviceIndex % BatteryChartView.DEVICE_COLORS.length]);
+            cardLayout.addView(legend);
+            deviceIndex++;
+        }
         return cardLayout;
     }
 
@@ -760,8 +1007,9 @@ public class MainActivity extends Activity {
             label.setLayoutParams(new LinearLayout.LayoutParams(0,
                     LinearLayout.LayoutParams.WRAP_CONTENT, 1));
             row.addView(label);
-            row.addView(text(formatDuration((Long) segment[1] - (Long) segment[0]),
-                    14, android.R.color.system_neutral1_600, false));
+            row.addView(text(formatDuration((Long) segment[1] - (Long) segment[0])
+                            + (calendarSegments != null ? "  送信済み" : "  未送信"),
+                    13, android.R.color.system_neutral1_600, false));
             cardLayout.addView(row);
         }
         pageTimeline.addView(cardLayout);
@@ -794,6 +1042,8 @@ public class MainActivity extends Activity {
         edit.setText(value);
         edit.setSingleLine(true);
         edit.setTextSize(15);
+        edit.setTextColor(color(android.R.color.system_neutral1_900));
+        edit.setHintTextColor(color(android.R.color.system_neutral1_600));
         edit.setPadding(dp(16), dp(14), dp(16), dp(14));
         GradientDrawable bg = new GradientDrawable();
         bg.setCornerRadius(dp(16));
@@ -842,6 +1092,7 @@ public class MainActivity extends Activity {
                 Uri.parse("https://now-dashboard.sato-t-5970.workers.dev/usage"))));
         cardLayout.addView(dashboard);
         pageSettings.addView(cardLayout);
+        pageSettings.addView(statusCard());
     }
 
     static int categoryOf(String app) {

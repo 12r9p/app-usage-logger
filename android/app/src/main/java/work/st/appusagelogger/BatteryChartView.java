@@ -10,6 +10,8 @@ import java.util.List;
 // バッテリー残量の折れ線グラフ（0-100%）
 public class BatteryChartView extends View {
     private List<float[]> points; // [時刻割合0-1, 残量%]
+    private java.util.Map<String, List<float[]>> series;
+    static final int[] DEVICE_COLORS = {0xFF30D158, 0xFF0A84FF, 0xFFFF9F0A, 0xFFFF375F};
     private final Paint linePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint gridPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint textPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -30,6 +32,11 @@ public class BatteryChartView extends View {
         invalidate();
     }
 
+    public void setSeries(java.util.Map<String, List<float[]>> values) {
+        series = values;
+        invalidate();
+    }
+
     @Override protected void onMeasure(int widthSpec, int heightSpec) {
         int height = (int) (120 * getResources().getDisplayMetrics().density);
         setMeasuredDimension(MeasureSpec.getSize(widthSpec), height);
@@ -44,6 +51,23 @@ public class BatteryChartView extends View {
             float y = height - (height * pct / 100f);
             canvas.drawLine(leftPad, y, width, y, gridPaint);
             canvas.drawText(String.valueOf(pct), 0, y + 4, textPaint);
+        }
+        if (series != null && !series.isEmpty()) {
+            int index = 0;
+            for (List<float[]> line : series.values()) {
+                if (line.size() >= 2) {
+                    linePaint.setColor(DEVICE_COLORS[index % DEVICE_COLORS.length]);
+                    Path path = new Path();
+                    for (int i = 0; i < line.size(); i++) {
+                        float x = leftPad + (width - leftPad) * line.get(i)[0];
+                        float y = height - (height * line.get(i)[1] / 100f);
+                        if (i == 0) path.moveTo(x, y); else path.lineTo(x, y);
+                    }
+                    canvas.drawPath(path, linePaint);
+                }
+                index++;
+            }
+            return;
         }
         if (points == null || points.size() < 2) {
             canvas.drawText("バッテリー記録なし", leftPad + 8, height / 2, textPaint);

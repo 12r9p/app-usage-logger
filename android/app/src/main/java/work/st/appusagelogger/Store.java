@@ -359,7 +359,9 @@ final class Store {
                                 fields.getOrDefault("device", "不明"),
                                 fields.getOrDefault("focus_mode", ""),
                                 fields.getOrDefault("battery", ""),
-                                fields.getOrDefault("app_id", "")});
+                                fields.getOrDefault("app_id", ""),
+                                fields.getOrDefault("domain", ""),
+                                fields.getOrDefault("path", "")});
                     }
                 }
                 pageToken = json.optString("nextPageToken", null);
@@ -371,6 +373,28 @@ final class Store {
         prefs(context).edit().putString("calendar_read_result",
                 "カレンダーから " + result.size() + " 件取得").apply();
         return result;
+    }
+
+    static java.util.Set<String> queuedSegmentIds(Context context) {
+        java.util.Set<String> ids = new java.util.HashSet<>();
+        File file = queueFile(context);
+        if (!file.exists()) return ids;
+        try (BufferedReader reader = new BufferedReader(
+                new InputStreamReader(new FileInputStream(file), StandardCharsets.UTF_8))) {
+            String line;
+            while ((line = reader.readLine()) != null) {
+                try {
+                    JSONObject event = new JSONObject(line);
+                    String description = event.optString("description", "");
+                    for (String part : description.split("\n")) {
+                        if (part.startsWith("segment_id=")) {
+                            ids.add(part.substring("segment_id=".length()));
+                        }
+                    }
+                } catch (Exception ignored) {}
+            }
+        } catch (IOException ignored) {}
+        return ids;
     }
 
     static String lastFlushResult(Context context) {
