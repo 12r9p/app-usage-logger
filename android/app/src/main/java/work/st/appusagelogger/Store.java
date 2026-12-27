@@ -101,6 +101,29 @@ final class Store {
         FlushException(String message) { super(message); }
     }
 
+    private static HttpResult httpGet(String url, String bearer) throws FlushException {
+        try {
+            HttpURLConnection conn = (HttpURLConnection) new URL(url).openConnection();
+            conn.setRequestMethod("GET");
+            conn.setConnectTimeout(15000);
+            conn.setReadTimeout(15000);
+            if (bearer != null) conn.setRequestProperty("Authorization", "Bearer " + bearer);
+            int status = conn.getResponseCode();
+            InputStream stream = status >= 400 ? conn.getErrorStream() : conn.getInputStream();
+            StringBuilder sb = new StringBuilder();
+            if (stream != null) {
+                try (BufferedReader reader = new BufferedReader(
+                        new InputStreamReader(stream, StandardCharsets.UTF_8))) {
+                    String line;
+                    while ((line = reader.readLine()) != null) sb.append(line);
+                }
+            }
+            return new HttpResult(status, sb.toString());
+        } catch (IOException e) {
+            throw new FlushException("通信エラー: " + e.getMessage());
+        }
+    }
+
     private static HttpResult http(String url, String body, String contentType, String bearer)
             throws FlushException {
         HttpURLConnection conn = null;
@@ -305,8 +328,12 @@ final class Store {
                         + "&timeMax=" + URLEncoder.encode(timeMax, "UTF-8")
                         + (pageToken == null ? ""
                                 : "&pageToken=" + URLEncoder.encode(pageToken, "UTF-8"));
-                HttpResult response = http(url, null, null, token);
-                if (response.status != 200) break;
+                HttpResult response = httpGet(url, token);
+                if (response.status != 200) {
+                    prefs(context).edit().putString("calendar_read_result",
+                            "読み取り失敗 HTTP " + response.status).apply();
+                    break;
+                }
                 JSONObject json = new JSONObject(response.body);
                 org.json.JSONArray items = json.optJSONArray("items");
                 if (items != null) {
@@ -334,6 +361,8 @@ final class Store {
             Log.e(TAG, "カレンダー読み取り失敗", e);
         }
         result.sort((a, b) -> Long.compare((Long) a[0], (Long) b[0]));
+        prefs(context).edit().putString("calendar_read_result",
+                "カレンダーから " + result.size() + " 件取得").apply();
         return result;
     }
 

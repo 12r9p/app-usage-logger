@@ -307,6 +307,9 @@ public class MainActivity extends Activity {
                 android.R.color.system_neutral1_900, false));
         cardLayout.addView(text("最終イベント  " + last, 15,
                 android.R.color.system_neutral1_900, false));
+        cardLayout.addView(text("カレンダー  "
+                + prefs.getString("calendar_read_result", "未取得"), 15,
+                android.R.color.system_neutral1_900, false));
         cardLayout.addView(text("送信結果  " + Store.lastFlushResult(this), 15,
                 android.R.color.system_neutral1_900, false));
         Button flush = pillButton("今すぐ送信", true);
