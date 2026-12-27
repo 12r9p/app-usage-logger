@@ -748,9 +748,15 @@ case "ios-check":
     SELECT ZSTREAMNAME, COUNT(*) FROM ZOBJECT
     WHERE ZSTREAMNAME LIKE '%app%' OR ZSTREAMNAME LIKE '%usage%'
     GROUP BY ZSTREAMNAME;
-    SELECT '--- sources ---';
-    SELECT DISTINCT ZDEVICEID, ZBUNDLEID FROM ZSOURCE
-    WHERE ZDEVICEID IS NOT NULL LIMIT 20;
+    SELECT '--- sample usage ---';
+    SELECT ZVALUESTRING, ZSOURCE,
+           datetime(ZSTARTDATE + 978307200, 'unixepoch', 'localtime'),
+           datetime(ZENDDATE + 978307200, 'unixepoch', 'localtime')
+    FROM ZOBJECT WHERE ZSTREAMNAME = '/app/usage'
+    ORDER BY ZSTARTDATE DESC LIMIT 10;
+    SELECT '--- usage by source ---';
+    SELECT ZSOURCE, COUNT(*) FROM ZOBJECT
+    WHERE ZSTREAMNAME = '/app/usage' GROUP BY ZSOURCE;
     """
     let process = Process()
     process.executableURL = URL(fileURLWithPath: "/usr/bin/sqlite3")
