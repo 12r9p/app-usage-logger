@@ -53,6 +53,12 @@ public class MainActivity extends Activity {
         pages.addView(scrollOf(pageSettings));
         root.addView(pages);
         root.addView(bottomNav());
+        FrameLayout container = new FrameLayout(this);
+        container.addView(root);
+        drawer = buildDrawer();
+        drawer.setVisibility(View.GONE);
+        container.addView(drawer);
+        setContentView(container);
         buildToday();
         buildTimeline();
         buildSettings();
@@ -409,7 +415,7 @@ public class MainActivity extends Activity {
             final boolean target = i == 1;
             label.setOnClickListener(v -> {
                 weekMode = target;
-                root.postDelayed(this::fetchCalendar, 600);
+                fetchCalendar();
                 rebuildPages();
             });
             segmented.addView(label);
