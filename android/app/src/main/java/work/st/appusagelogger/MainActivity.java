@@ -435,7 +435,7 @@ public class MainActivity extends Activity {
         long today = cal.getTimeInMillis();
         new Thread(() -> {
             java.util.List<Object[]> fetched = Store.calendarSegments(
-                    statsFromMs > 0 ? statsFromMs : today - (statsDays - 1) * 86400000L,
+                    this, statsFromMs > 0 ? statsFromMs : today - (statsDays - 1) * 86400000L,
                     statsToMs > 0 ? statsToMs : today + 86400000L);
             statsSegments = fetched;
             statsCacheAt = System.currentTimeMillis();
