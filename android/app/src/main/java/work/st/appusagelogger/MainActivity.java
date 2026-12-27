@@ -129,8 +129,11 @@ public class MainActivity extends Activity {
             pageToday.addView(crashView);
             Store.prefs(this).edit().remove("last_crash").apply();
         }
-        buildToday();
-        buildTimeline();
+        try { buildToday(); } catch (Exception e) {
+            pageToday.addView(text("表示エラー: " + e.getMessage(), 14,
+                    android.R.color.system_neutral1_900, false));
+        }
+        try { buildTimeline(); } catch (Exception ignored) { }
         buildSettings();
         buildStats();
         buildCalendar();
@@ -281,8 +284,11 @@ public class MainActivity extends Activity {
             pageToday.addView(crashView);
             Store.prefs(this).edit().remove("last_crash").apply();
         }
-        buildToday();
-        buildTimeline();
+        try { buildToday(); } catch (Exception e) {
+            pageToday.addView(text("表示エラー: " + e.getMessage(), 14,
+                    android.R.color.system_neutral1_900, false));
+        }
+        try { buildTimeline(); } catch (Exception ignored) { }
         pageToday.setTranslationX(dp(24));
         pageToday.animate().translationX(0).setDuration(250)
                 .setInterpolator(new android.view.animation.DecelerateInterpolator())
@@ -404,7 +410,7 @@ public class MainActivity extends Activity {
                 android.R.color.system_accent1_900, true));
         if (weekMode || monthMode) {
             int days = monthMode ? 30 : 7;
-            double[][] daily = new double[days][5];
+            double[][] daily = new double[days][6];
             String[] labels = new String[days];
             java.util.Calendar base = java.util.Calendar.getInstance();
             base.set(java.util.Calendar.HOUR_OF_DAY, 0);

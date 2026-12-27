@@ -29,7 +29,7 @@ public class HourChartView extends View {
 
     public void setMinutes(double[][] values) {
         for (int h = 0; h < 24; h++) {
-            System.arraycopy(values[h], 0, minutes[h], 0, 6);
+            System.arraycopy(values[h], 0, minutes[h], 0, Math.min(6, values[h].length));
         }
         invalidate();
     }
