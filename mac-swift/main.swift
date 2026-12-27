@@ -835,7 +835,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let menu = NSMenu()
         menu.delegate = self
         statusItem.menu = menu
-        scheduleTimer(interval: 5)
+        scheduleTimer(interval: 900)
         let center = NSWorkspace.shared.notificationCenter
         center.addObserver(self, selector: #selector(willSleep),
                            name: NSWorkspace.willSleepNotification, object: nil)
@@ -875,7 +875,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         statusItem.button?.title = paused ? "◎" : "◉"
     }
 
-    var timerInterval: Double = 5
+    var timerInterval: Double = 900
     func scheduleTimer(interval: Double) {
         timerInterval = interval
         timer?.invalidate()
@@ -888,7 +888,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func tick() {
         // キュー件数で更新頻度を変える
         let queuedNow = queueCount()
-        let desired: Double = queuedNow > 1000 ? 1 : queuedNow > 100 ? 2 : 5
+        let desired: Double = queuedNow > 1000 ? 1 : queuedNow > 100 ? 30 : 900
         if desired != timerInterval { scheduleTimer(interval: desired) }
         if Date().timeIntervalSince(lastIOSImport) >= 900 {
             lastIOSImport = Date()
