@@ -365,7 +365,18 @@ func flush() -> Int {
     guard let calendarId = config["calendar_id"] as? String,
           let token = accessToken(config: config),
           let text = try? String(contentsOf: queueURL, encoding: .utf8) else { return 0 }
-    let lines = text.split(separator: "\n").map(String.init).filter { !$0.isEmpty }
+    var lines = text.split(separator: "\n").map(String.init).filter { !$0.isEmpty }
+    let renames = ["ios-eed3bdeb": "iPhone 12 Pro", "ios-3736f5b1": "iPad Pro M2",
+                   "ios-bf1d4fa2": "iPhone SE3", "ios-3a2b52a1": "Apple Watch"]
+    lines = lines.map { line in
+        var result = line
+        for (old, new) in renames {
+            result = result.replacingOccurrences(of: old, with: new)
+        }
+        return result
+    }
+    // 新しい区間を先に送る（start時刻の降順）
+    lines.sort { $0 > $1 }
     var remaining: [String] = []
     let encoded = calendarId.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? calendarId
     // 並列送信（同時10件）。上限に当たったら残りを次回へ。
