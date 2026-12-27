@@ -1008,7 +1008,7 @@ public class MainActivity extends Activity {
         java.util.List<String> options = new java.util.ArrayList<>();
         options.add("すべて");
         options.addAll(java.util.Arrays.asList(
-                "SNS", "動画", "仕事・開発", "コミュニケーション", "その他"));
+                "SNS", "動画", "AI", "仕事・開発", "コミュニケーション", "その他"));
         options.addAll(apps);
         showBottomSheet("統計の対象", options,
                 "all".equals(statsFilter) ? "すべて" : statsFilter, selected -> {
